@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Allow `ignore_input_sharding` and the gradient magnitude `operator` to be omitted in a `zarrs_filter` run configuration
 - Fix a debug assertion failure in `zarrs_filter downsample` when changing the data type
 - Fix `zarrs_binary2zarr` panicking for data types larger than one byte
+- Fix `zarrs_info range` returning the full range of the data type (and panicking for floats) instead of the data range
 
 ## [0.8.1] - 2026-02-02
 
