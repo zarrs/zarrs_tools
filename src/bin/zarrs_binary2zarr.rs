@@ -6,8 +6,8 @@ use zarrs_tools::{get_array_builder, DataTypeArg, ZarrEncodingArgs};
 
 use zarrs::{
     array::{
-        data_type, Array, ArrayCodecTraits, ArraySubset, CodecOptions, DataType, Endianness,
-        RecommendedConcurrency,
+        data_type, Array, ArrayBytes, ArrayCodecTraits, ArraySubset, CodecOptions, DataType,
+        Endianness, RecommendedConcurrency,
     },
     config::global_config,
     filesystem::{FilesystemStore, FilesystemStoreOptions},
@@ -220,7 +220,11 @@ fn stdin_to_array(
         }
 
         array
-            .store_array_subset_opt(&array_subset, subset_bytes, &codec_options)
+            .store_array_subset_opt(
+                &array_subset,
+                ArrayBytes::new_flen(subset_bytes),
+                &codec_options,
+            )
             .unwrap();
         Ok::<_, anyhow::Error>(())
     };
