@@ -32,6 +32,7 @@ pub enum GradientMagnitudeOperator {
 #[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize, Default)]
 pub struct GradientMagnitudeArguments {
     /// Gradient magnitude operator (kernel).
+    #[serde(default)]
     #[usage(long, value_enum, default = "sobel")]
     pub operator: GradientMagnitudeOperator,
 }

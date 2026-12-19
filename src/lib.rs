@@ -399,7 +399,7 @@ pub struct ZarrReencodingArgs {
     pub shard_shape: Option<Vec<u64>>,
 
     /// If true, the sharding of the input will be ignored.
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "is_false")]
     #[usage(long, verbatim_doc_comment)]
     pub ignore_input_sharding: bool,
 

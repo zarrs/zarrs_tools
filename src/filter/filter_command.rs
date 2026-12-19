@@ -109,3 +109,28 @@ pub enum FilterCommand {
     /// Replace a value with another value.
     ReplaceValue(ReplaceValueCommand),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filter_command_deserialize_defaults() {
+        // Optional fields can be omitted from a run configuration, including the input and output
+        let commands: Vec<FilterCommand> = serde_json::from_str(
+            r#"[
+                {"filter": "reencode", "input": "in.zarr", "chunk_shape": [32, 32]},
+                {"filter": "gradient_magnitude"},
+                {"filter": "downsample", "stride": [2, 2]}
+            ]"#,
+        )
+        .unwrap();
+        assert!(commands[0].io_args().output().is_none());
+        assert!(!commands[0].common_args().reencode().ignore_input_sharding);
+        assert!(commands[1].io_args().input().is_none());
+        assert_eq!(
+            commands[2].args_str(),
+            r#"{"stride":[2,2],"discrete":false}"#
+        );
+    }
+}
