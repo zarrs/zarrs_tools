@@ -1,6 +1,5 @@
 use std::ops::AddAssign;
 
-use clap::{Parser, ValueEnum};
 use ndarray::ArrayD;
 use num_traits::Float;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -23,18 +22,17 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Copy, ValueEnum, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, usage_rs::ValueEnum, Serialize, Deserialize, Default)]
 pub enum GradientMagnitudeOperator {
     #[default]
     Sobel,
     CentralDifference,
 }
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize, Default)]
 pub struct GradientMagnitudeArguments {
     /// Gradient magnitude operator (kernel).
-    #[arg(long)]
-    #[clap(value_enum, default_value_t=GradientMagnitudeOperator::Sobel)]
+    #[usage(long, value_enum, default = "sobel")]
     pub operator: GradientMagnitudeOperator,
 }
 

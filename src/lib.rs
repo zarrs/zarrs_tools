@@ -8,11 +8,12 @@ static GLOBAL: MiMalloc = MiMalloc;
 
 use std::{
     num::NonZeroU64,
+    ops::Deref,
+    str::FromStr,
     sync::{Arc, Mutex},
     time::SystemTime,
 };
 
-use clap::Parser;
 use progress::{Progress, ProgressCallback};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use rayon_iter_concurrent_limit::iter_concurrent_limit;
@@ -60,7 +61,7 @@ impl From<String> for UnsupportedDataTypeError {
     }
 }
 
-#[derive(Parser)]
+#[derive(usage_rs::Args)]
 #[allow(rustdoc::bare_urls)]
 pub struct ZarrEncodingArgs {
     /// Fill value. See https://zarr-specs.readthedocs.io/en/latest/v3/core/v3.0.html#fill-value
@@ -71,24 +72,24 @@ pub struct ZarrEncodingArgs {
     ///   int/uint: 0 100 -100
     ///   float: 0.0 "NaN" "Infinity" "-Infinity"
     ///   r*: "[0, 255]"
-    #[arg(short, long, verbatim_doc_comment, allow_hyphen_values(true), value_parser = parse_fill_value)]
-    pub fill_value: FillValueMetadata,
+    #[usage(short, long, verbatim_doc_comment, allow_hyphen_values)]
+    pub fill_value: FillValueArg,
 
     /// The chunk key encoding separator. Either . or /.
-    #[arg(long, default_value_t = '/')]
+    #[usage(long, default = "/")]
     pub separator: char,
 
     /// Chunk shape. A comma separated list of the chunk size along each array dimension.
     ///
     /// If any dimension has size zero, it will be set to match the array shape.
-    #[arg(short, long, required = true, value_delimiter = ',')]
+    #[usage(short, long, required, delimiter = ',')]
     pub chunk_shape: Vec<u64>,
 
     /// Shard shape (optional). A comma separated list of the shard size along each array dimension.
     ///
     /// If specified, the array is encoded using the sharding codec.
     /// If any dimension has size zero, it will be set to match the array shape.
-    #[arg(short, long, verbatim_doc_comment, value_delimiter = ',')]
+    #[usage(short, long, verbatim_doc_comment, delimiter = ',')]
     pub shard_shape: Option<Vec<u64>>,
 
     /// Array to array codecs (optional).
@@ -98,7 +99,7 @@ pub struct ZarrEncodingArgs {
     /// Examples:
     ///   '[ { "name": "transpose", "configuration": { "order": [0, 2, 1] } } ]'
     ///   '[ { "name": "bitround", "configuration": { "keepbits": 9 } } ]'
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub array_to_array_codecs: Option<String>,
 
     /// Array to bytes codec (optional).
@@ -112,7 +113,7 @@ pub struct ZarrEncodingArgs {
     ///   '{ "name": "bytes", "configuration": { "endian": "little" } }'
     ///   '{ "name": "pcodec", "configuration": { "level": 12 } }'
     ///   '{ "name": "zfp", "configuration": { "mode": "fixedprecision", "precision": 19 } }'
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub array_to_bytes_codec: Option<String>,
 
     /// Bytes to bytes codecs (optional).
@@ -125,23 +126,92 @@ pub struct ZarrEncodingArgs {
     ///   '[ { "name": "crc32c" ]'
     ///   '[ { "name": "gzip", "configuration": { "level": 9 } } ]'
     ///   '[ { "name": "zstd", "configuration": { "level": 22, "checksum": false } } ]'
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub bytes_to_bytes_codecs: Option<String>,
 
     /// Attributes (optional).
     ///
     /// JSON holding array attributes.
-    #[arg(long)]
+    #[usage(long)]
     pub attributes: Option<String>,
 }
 
-fn parse_data_type(data_type: &str) -> std::io::Result<MetadataV3> {
-    serde_json::from_value(serde_json::Value::String(data_type.to_string()))
-        .map_err(|err| std::io::Error::other(err.to_string()))
+/// A Zarr V3 data type given on the command line, such as `uint8`.
+///
+/// It serialises as the wrapped [`MetadataV3`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct DataTypeArg(pub MetadataV3);
+
+impl DataTypeArg {
+    /// Return the wrapped data type metadata.
+    #[must_use]
+    pub fn into_inner(self) -> MetadataV3 {
+        self.0
+    }
 }
 
-fn parse_fill_value(fill_value: &str) -> std::io::Result<FillValueMetadata> {
-    serde_json::from_str(fill_value).map_err(|err| std::io::Error::other(err.to_string()))
+impl Deref for DataTypeArg {
+    type Target = MetadataV3;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl From<MetadataV3> for DataTypeArg {
+    fn from(value: MetadataV3) -> Self {
+        Self(value)
+    }
+}
+
+impl FromStr for DataTypeArg {
+    type Err = String;
+
+    fn from_str(data_type: &str) -> Result<Self, Self::Err> {
+        serde_json::from_value(serde_json::Value::String(data_type.to_string()))
+            .map(Self)
+            .map_err(|err| err.to_string())
+    }
+}
+
+/// A Zarr V3 fill value given on the command line as JSON, such as `0` or `"NaN"`.
+///
+/// It serialises as the wrapped [`FillValueMetadata`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct FillValueArg(pub FillValueMetadata);
+
+impl FillValueArg {
+    /// Return the wrapped fill value metadata.
+    #[must_use]
+    pub fn into_inner(self) -> FillValueMetadata {
+        self.0
+    }
+}
+
+impl Deref for FillValueArg {
+    type Target = FillValueMetadata;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl From<FillValueMetadata> for FillValueArg {
+    fn from(value: FillValueMetadata) -> Self {
+        Self(value)
+    }
+}
+
+impl FromStr for FillValueArg {
+    type Err = String;
+
+    fn from_str(fill_value: &str) -> Result<Self, Self::Err> {
+        serde_json::from_str(fill_value)
+            .map(Self)
+            .map_err(|err| err.to_string())
+    }
 }
 
 #[must_use]
@@ -276,8 +346,7 @@ fn is_false(value: &bool) -> bool {
     !value
 }
 
-#[derive(Parser, Debug, Clone, Default, Serialize, Deserialize)]
-
+#[derive(usage_rs::Args, Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ZarrReencodingArgs {
     /// The data type as a string
     ///
@@ -294,8 +363,8 @@ pub struct ZarrReencodingArgs {
     ///   - complex64, complex 128
     ///   - r* (raw bits, where * is a multiple of 8)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(short, long, verbatim_doc_comment, value_parser = parse_data_type)]
-    pub data_type: Option<MetadataV3>,
+    #[usage(short, long, verbatim_doc_comment)]
+    pub data_type: Option<DataTypeArg>,
 
     /// Fill value. See <https://zarr-specs.readthedocs.io/en/latest/v3/core/v3.0.html#fill-value>
     ///
@@ -306,19 +375,19 @@ pub struct ZarrReencodingArgs {
     ///   float: 0.0 "NaN" "Infinity" "-Infinity"
     ///   r*: "[0, 255]"
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(short, long, verbatim_doc_comment, allow_hyphen_values(true), value_parser = parse_fill_value)]
-    pub fill_value: Option<FillValueMetadata>,
+    #[usage(short, long, verbatim_doc_comment, allow_hyphen_values)]
+    pub fill_value: Option<FillValueArg>,
 
     /// The chunk key encoding separator. Either . or /.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long)]
+    #[usage(long)]
     pub separator: Option<char>,
 
     /// Chunk shape. A comma separated list of the chunk size along each array dimension.
     ///
     /// If any dimension has size zero, it will be set to match the array shape.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(short, long, value_delimiter = ',')]
+    #[usage(short, long, delimiter = ',')]
     pub chunk_shape: Option<Vec<u64>>,
 
     /// Shard shape. A comma separated list of the shard size along each array dimension.
@@ -326,12 +395,12 @@ pub struct ZarrReencodingArgs {
     /// If specified, the array is encoded using the sharding codec.
     /// If any dimension has size zero, it will be set to match the array shape.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(short, long, verbatim_doc_comment, value_delimiter = ',')]
+    #[usage(short, long, verbatim_doc_comment, delimiter = ',')]
     pub shard_shape: Option<Vec<u64>>,
 
     /// If true, the sharding of the input will be ignored.
     #[serde(skip_serializing_if = "is_false")]
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub ignore_input_sharding: bool,
 
     /// Array to array codecs.
@@ -342,7 +411,7 @@ pub struct ZarrReencodingArgs {
     ///   '[ { "name": "transpose", "configuration": { "order": [0, 2, 1] } } ]'
     ///   '[ { "name": "bitround", "configuration": { "keepbits": 9 } } ]'
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub array_to_array_codecs: Option<String>,
 
     /// Array to bytes codec.
@@ -354,7 +423,7 @@ pub struct ZarrReencodingArgs {
     ///   '{ "name": "pcodec", "configuration": { "level": 12 } }'
     ///   '{ "name": "zfp", "configuration": { "mode": "fixedprecision", "precision": 19 } }'
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub array_to_bytes_codec: Option<String>,
 
     /// Bytes to bytes codecs.
@@ -368,26 +437,26 @@ pub struct ZarrReencodingArgs {
     ///   '[ { "name": "gzip", "configuration": { "level": 9 } } ]'
     ///   '[ { "name": "zstd", "configuration": { "level": 22, "checksum": false } } ]'
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long, verbatim_doc_comment)]
+    #[usage(long, verbatim_doc_comment)]
     pub bytes_to_bytes_codecs: Option<String>,
 
     /// Dimension names (optional). Comma separated.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long, verbatim_doc_comment, value_delimiter = ',')]
+    #[usage(long, verbatim_doc_comment, delimiter = ',')]
     pub dimension_names: Option<Vec<String>>,
 
     /// Attributes (optional).
     ///
     /// JSON holding array attributes.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long)]
+    #[usage(long)]
     pub attributes: Option<String>,
 
     /// Attributes to append (optional).
     ///
     /// JSON holding array attributes.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[arg(long)]
+    #[usage(long)]
     pub attributes_append: Option<String>,
 }
 
@@ -595,7 +664,7 @@ pub fn get_array_builder_reencode<TStorage: ?Sized>(
     }
 
     let data_type = if let Some(data_type) = &encoding_args.data_type {
-        let data_type = DataType::from_metadata(data_type).unwrap();
+        let data_type = DataType::from_metadata(&**data_type).unwrap();
         array_builder.data_type(data_type.clone());
         data_type
     } else {
@@ -613,7 +682,7 @@ pub fn get_array_builder_reencode<TStorage: ?Sized>(
         array_builder.fill_value(fill_value);
     } else if let Some(data_type) = &encoding_args.data_type {
         // The data type was changed, but no fill value supplied, so just cast it
-        let data_type = DataType::from_metadata(data_type).unwrap();
+        let data_type = DataType::from_metadata(&**data_type).unwrap();
         let fill_value = convert_fill_value(array.data_type(), array.fill_value(), &data_type);
         array_builder.fill_value(fill_value);
     }

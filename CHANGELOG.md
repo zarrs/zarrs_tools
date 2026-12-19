@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Add generated CLI reference docs in `docs/cli/`
+- Add a `__usage_spec__` endpoint to each binary, which prints its [usage](https://usage.jdx.dev) spec
+
+### Changed
+- Switch CLI argument parsing from `clap` to `usage-rs`
+
 ## [0.8.1] - 2026-02-02
 
 ### Fixed

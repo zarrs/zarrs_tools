@@ -1,4 +1,3 @@
-use clap::Parser;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
 use zarrs::{
@@ -18,7 +17,7 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct ReencodeArguments {}
 
 impl FilterArguments for ReencodeArguments {

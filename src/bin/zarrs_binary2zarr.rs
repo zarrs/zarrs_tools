@@ -1,9 +1,8 @@
-use clap::Parser;
 use indicatif::{DecimalBytes, ProgressBar, ProgressStyle};
 use rayon::{iter::ParallelIterator, prelude::IntoParallelIterator};
 use rayon_iter_concurrent_limit::iter_concurrent_limit;
 use std::{io::Read, path::PathBuf, sync::atomic::AtomicUsize};
-use zarrs_tools::{get_array_builder, ZarrEncodingArgs};
+use zarrs_tools::{get_array_builder, DataTypeArg, ZarrEncodingArgs};
 
 use zarrs::{
     array::{
@@ -12,7 +11,6 @@ use zarrs::{
     },
     config::global_config,
     filesystem::{FilesystemStore, FilesystemStoreOptions},
-    metadata::v3::MetadataV3,
     storage::ListableStorageTraits,
 };
 
@@ -70,19 +68,21 @@ fn reverse_endianness(v: &mut [u8], data_type: &DataType) -> anyhow::Result<()> 
 }
 
 /// Convert an N-dimensional binary array from standard input to a Zarr V3 array.
-#[derive(Parser)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli)]
+#[usage(bin = "zarrs_binary2zarr")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 #[allow(rustdoc::bare_urls)]
 struct Cli {
-    /// The endianness of the binary data. If unspecified, it is assumed to match the host endianness.
-    #[arg(long, value_parser = parse_endianness)]
-    endianness: Option<Endianness>,
+    /// The endianness of the binary data.
+    /// If unspecified, it is assumed to match the host endianness.
+    #[usage(long, value_enum)]
+    endianness: Option<EndiannessArg>,
 
-    #[command(flatten)]
+    #[usage(flatten)]
     encoding: ZarrEncodingArgs,
 
     /// Number of concurrent chunk writers.
-    #[arg(long)]
+    #[usage(long)]
     concurrent_chunks: Option<usize>,
 
     /// Zarr data type. See https://zarr-specs.readthedocs.io/en/latest/v3/core/v3.0.html#id11
@@ -94,15 +94,15 @@ struct Cli {
     ///   float32 float64 float16 bfloat16
     ///   complex64 complex128
     ///   r8 r16 r24 r32 r64 (r* where * is a multiple of 8)
-    #[arg(short, long, verbatim_doc_comment, value_parser = parse_data_type)]
-    data_type: MetadataV3,
+    #[usage(short, long, verbatim_doc_comment)]
+    data_type: DataTypeArg,
 
     /// Array shape. A comma separated list of the sizes of each array dimension.
-    #[arg(short, long, required = true, value_delimiter = ',')]
+    #[usage(short, long, required, delimiter = ',')]
     array_shape: Vec<u64>,
 
     /// Dimension names. A comma separated list of the names of each array dimension.
-    #[arg(long, value_delimiter = ',')]
+    #[usage(long, delimiter = ',')]
     dimension_names: Option<Vec<String>>,
 
     /// The output directory for the zarr array.
@@ -111,25 +111,28 @@ struct Cli {
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
     // /// The path to a binary file or a directory of binary files.
     // #[arg(short, long, num_args = 1..)]
     // file: Vec<PathBuf>,
 }
 
-fn parse_data_type(data_type: &str) -> std::io::Result<MetadataV3> {
-    serde_json::from_value(serde_json::Value::String(data_type.to_string()))
-        .map_err(|err| std::io::Error::other(err.to_string()))
+/// The endianness of the binary data.
+#[derive(usage_rs::ValueEnum, Debug, Clone, Copy)]
+enum EndiannessArg {
+    /// Little endian.
+    Little,
+    /// Big endian.
+    Big,
 }
 
-fn parse_endianness(endianness: &str) -> std::io::Result<Endianness> {
-    if endianness == "little" {
-        Ok(Endianness::Little)
-    } else if endianness == "big" {
-        Ok(Endianness::Big)
-    } else {
-        Err(std::io::Error::other("Endianness must be little or big"))
+impl From<EndiannessArg> for Endianness {
+    fn from(endianness: EndiannessArg) -> Self {
+        match endianness {
+            EndiannessArg::Little => Endianness::Little,
+            EndiannessArg::Big => Endianness::Big,
+        }
     }
 }
 
@@ -230,7 +233,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     // Get data type
-    let data_type = DataType::from_metadata(&cli.data_type).unwrap();
+    let data_type = DataType::from_metadata(&*cli.data_type).unwrap();
 
     // Create storage
     let path_out = cli.out.as_path();
@@ -251,7 +254,11 @@ fn main() -> anyhow::Result<()> {
 
     // Read stdin to the array and write chunks/shards
     let start = std::time::Instant::now();
-    let bytes_read: usize = stdin_to_array(&array, cli.endianness, cli.concurrent_chunks)?;
+    let bytes_read: usize = stdin_to_array(
+        &array,
+        cli.endianness.map(Into::into),
+        cli.concurrent_chunks,
+    )?;
     let duration_s = start.elapsed().as_secs_f32();
 
     // Output stats

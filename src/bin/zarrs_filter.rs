@@ -5,7 +5,6 @@ use std::{
     sync::Arc,
 };
 
-use clap::Parser;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use itertools::Itertools;
 use tempfile::TempDir;
@@ -24,7 +23,7 @@ use zarrs_tools::{
     ZarrReencodingArgs,
 };
 
-#[derive(clap::ValueEnum, Debug, Clone)]
+#[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
     Erase,
@@ -33,25 +32,25 @@ enum OutputExists {
 }
 
 /// Apply simple image filters (transformations) to a Zarr array.
-#[derive(Parser, Debug)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli, Debug)]
+#[usage(bin = "zarrs_filter")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 struct Cli {
     /// Behaviour if the output exists.
-    #[arg(long)]
-    #[clap(value_enum, default_value_t=OutputExists::Erase)]
+    #[usage(long, value_enum, default = "erase")]
     exists: OutputExists,
 
     /// Directory for temporary arrays.
     ///
     /// If omitted, defaults to the platform-specific temporary directory (e.g. ${TMPDIR}, /tmp, etc.)
-    #[arg(long)]
+    #[usage(long)]
     pub tmp: Option<PathBuf>,
 
     /// The maximum number of chunks concurrently processed.
     ///
     /// By default, this is set to the number of CPUs.
     /// Consider reducing this for images with large chunk sizes or on systems with low memory availability.
-    #[arg(long)]
+    #[usage(long)]
     pub chunk_limit: Option<usize>,
 
     /// Path to a JSON run configuration.
@@ -60,10 +59,10 @@ struct Cli {
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
 
-    #[command(subcommand)]
+    #[usage(subcommand)]
     filter: Option<FilterCommand>,
 }
 

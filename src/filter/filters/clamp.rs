@@ -1,4 +1,3 @@
-use clap::Parser;
 use num_traits::AsPrimitive;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
@@ -19,7 +18,7 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct ClampArguments {
     /// Minimum.
     pub min: f64,

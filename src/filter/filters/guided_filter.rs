@@ -1,4 +1,3 @@
-use clap::Parser;
 use rayon::iter::{
     IndexedParallelIterator, IntoParallelIterator, IntoParallelRefMutIterator, ParallelIterator,
 };
@@ -21,13 +20,11 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct GuidedFilterArguments {
     /// Guided filter "epsilon".
-    #[arg(required = true)]
     epsilon: f32,
     /// Guided filter "radius".
-    #[arg(required = true)]
     radius: u8,
 }
 

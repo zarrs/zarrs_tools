@@ -20,6 +20,10 @@ fmt:
 doc:
     RUSTDOCFLAGS="-D warnings --cfg docsrs" cargo +{{toolchain}} doc -Z unstable-options -Z rustdoc-scrape-examples --no-deps
 
+# Regenerate the CLI reference docs in docs/cli/ (needs the `usage` CLI). Run this when preparing a release.
+docs-cli:
+    scripts/generate_cli_docs.sh
+
 # Run clippy.
 clippy:
     cargo +{{toolchain}} clippy --all-features -- -D warnings

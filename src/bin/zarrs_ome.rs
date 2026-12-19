@@ -5,7 +5,6 @@ use std::{
 };
 
 use anyhow::anyhow;
-use clap::Parser;
 use half::{bf16, f16};
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use itertools::Itertools;
@@ -33,7 +32,7 @@ use zarrs_tools::{
     ZarrReEncodingChangeType, ZarrReencodingArgs,
 };
 
-#[derive(clap::ValueEnum, Debug, Clone)]
+#[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
     Erase,
@@ -46,10 +45,10 @@ enum OutputExists {
 }
 
 #[allow(non_camel_case_types)]
-#[derive(clap::ValueEnum, Debug, Clone)]
+#[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OMEZarrVersion {
     /// https://ngff.openmicroscopy.org/0.5/
-    #[value(name = "0.5")]
+    #[usage(name = "0.5")]
     V0_5,
 }
 
@@ -62,46 +61,47 @@ impl std::fmt::Display for OMEZarrVersion {
 }
 
 /// Convert a Zarr array to an OME-Zarr multiscales hierarchy.
-#[derive(Parser, Debug)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli, Debug)]
+#[usage(bin = "zarrs_ome")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 struct Cli {
     /// The input array path.
     input: PathBuf,
     /// The output group path.
     output: PathBuf,
 
-    // The OME-Zarr version.
-    #[arg(long, default_value_t = OMEZarrVersion::V0_5)]
+    /// The OME-Zarr version.
+    #[usage(long, value_enum, default = "0.5")]
     ome_zarr_version: OMEZarrVersion,
 
     /// The downsample factor per axis, comma separated.
     ///
     /// Defaults to 2 on each axis.
-    #[arg(value_delimiter = ',')]
+    #[usage(delimiter = ',')]
     downsample_factor: Option<Vec<u64>>,
 
     /// Maximum number of downsample levels.
-    #[arg(long, default_value_t = 10)]
+    #[usage(long, default = "10")]
     max_levels: usize,
 
     /// Physical size per axis, comma separated.
-    #[arg(long, value_delimiter = ',')]
+    #[usage(long, delimiter = ',')]
     physical_size: Option<Vec<f32>>,
 
     /// Physical units per axis, comma separated.
     ///
     /// Set to "channel" for a channel axis.
-    #[arg(long, value_delimiter = ',')]
+    #[usage(long, delimiter = ',')]
     physical_units: Option<Vec<String>>,
 
     /// OME Zarr dataset name.
-    #[arg(long)]
+    #[usage(long)]
     name: Option<String>,
 
     /// Set to true for discrete data.
     ///
     /// Performs majority downsampling instead of creating a Gaussian image pyramid or mean downsampling.
-    #[arg(long)]
+    #[usage(long)]
     discrete: bool,
 
     /// The Gaussian "sigma" to apply when creating a Gaussian image pyramid per axis, comma separated.
@@ -110,7 +110,7 @@ struct Cli {
     /// If omitted, then mean downsampling is applied.
     ///
     /// Ignored for discrete data.
-    #[arg(long, value_delimiter = ',')]
+    #[usage(long, delimiter = ',')]
     gaussian_sigma: Option<Vec<f32>>,
 
     /// The Gaussian kernel half size per axis, comma separated.
@@ -118,34 +118,33 @@ struct Cli {
     /// If omitted, defaults to ceil(3 * sigma).
     ///
     /// Ignored for discrete data or if --gaussian-sigma is not set.
-    #[arg(long, value_delimiter = ',')]
+    #[usage(long, delimiter = ',')]
     gaussian_kernel_half_size: Option<Vec<u64>>,
 
     /// Behaviour if the output exists.
-    #[arg(long)]
-    #[clap(value_enum, default_value_t=OutputExists::Erase)]
+    #[usage(long, value_enum, default = "erase")]
     exists: OutputExists,
 
     /// Attributes (optional).
     ///
     /// JSON holding group attributes.
-    #[arg(long)]
+    #[usage(long)]
     group_attributes: Option<String>,
 
-    #[command(flatten)]
+    #[usage(flatten)]
     reencoding: ZarrReencodingArgs,
 
     /// The maximum number of chunks concurrently processed.
     ///
     /// By default, this is set to the number of CPUs.
     /// Consider reducing this for images with large chunk sizes or on systems with low memory availability.
-    #[arg(long)]
+    #[usage(long)]
     chunk_limit: Option<usize>,
 
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
 }
 

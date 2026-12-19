@@ -1,24 +1,10 @@
-use clap::{Parser, Subcommand};
 use enum_dispatch::enum_dispatch;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::{
     filter_error::FilterError, filter_traits::FilterTraits, filters, FilterArguments,
     FilterCommonArguments, FilterInputOutputArguments,
 };
-
-#[derive(Debug, Clone, Parser, Deserialize)]
-pub struct FilterCombinedArgs<TArgs: FilterArguments + Serialize + clap::Args> {
-    #[command(flatten)]
-    #[serde(flatten)]
-    input_output: FilterInputOutputArguments,
-    #[command(flatten)]
-    #[serde(flatten)]
-    args: TArgs,
-    #[command(flatten)]
-    #[serde(flatten)]
-    common_args: FilterCommonArguments,
-}
 
 #[enum_dispatch]
 pub trait FilterCommandTraits {
@@ -33,58 +19,93 @@ pub trait FilterCommandTraits {
     fn init(&self) -> Result<Box<dyn FilterTraits>, FilterError>;
 }
 
-impl<TArgs: FilterArguments + Serialize + clap::Args> FilterCommandTraits
-    for FilterCombinedArgs<TArgs>
-{
-    fn name(&self) -> String {
-        self.args.name()
-    }
+/// Define one command struct per filter.
+///
+/// Each holds the filter input and output, the filter arguments and the common arguments.
+/// The usage-rs derives do not accept generic types, so this replaces a generic struct.
+macro_rules! filter_commands {
+    ($($command:ident($args:ty)),* $(,)?) => {
+        $(
+            #[derive(Debug, Clone, usage_rs::Args, Deserialize)]
+            pub struct $command {
+                #[usage(flatten)]
+                #[serde(flatten)]
+                input_output: FilterInputOutputArguments,
+                #[usage(flatten)]
+                #[serde(flatten)]
+                args: $args,
+                #[usage(flatten)]
+                #[serde(flatten)]
+                common_args: FilterCommonArguments,
+            }
 
-    fn args_str(&self) -> String {
-        serde_json::to_string(&self.args).unwrap()
-    }
+            impl FilterCommandTraits for $command {
+                fn name(&self) -> String {
+                    self.args.name()
+                }
 
-    fn io_args(&self) -> &FilterInputOutputArguments {
-        &self.input_output
-    }
+                fn args_str(&self) -> String {
+                    serde_json::to_string(&self.args).unwrap()
+                }
 
-    fn common_args(&self) -> &FilterCommonArguments {
-        &self.common_args
-    }
+                fn io_args(&self) -> &FilterInputOutputArguments {
+                    &self.input_output
+                }
 
-    fn common_args_mut(&mut self) -> &mut FilterCommonArguments {
-        &mut self.common_args
-    }
+                fn common_args(&self) -> &FilterCommonArguments {
+                    &self.common_args
+                }
 
-    fn init(&self) -> Result<Box<dyn FilterTraits>, FilterError> {
-        self.args.init(&self.common_args)
-    }
+                fn common_args_mut(&mut self) -> &mut FilterCommonArguments {
+                    &mut self.common_args
+                }
+
+                fn init(&self) -> Result<Box<dyn FilterTraits>, FilterError> {
+                    self.args.init(&self.common_args)
+                }
+            }
+        )*
+    };
 }
 
-#[derive(Debug, Clone, Subcommand, Deserialize)]
+filter_commands!(
+    ReencodeCommand(filters::reencode::ReencodeArguments),
+    CropCommand(filters::crop::CropArguments),
+    RescaleCommand(filters::rescale::RescaleArguments),
+    ClampCommand(filters::clamp::ClampArguments),
+    EqualCommand(filters::equal::EqualArguments),
+    DownsampleCommand(filters::downsample::DownsampleArguments),
+    GradientMagnitudeCommand(filters::gradient_magnitude::GradientMagnitudeArguments),
+    GaussianCommand(filters::gaussian::GaussianArguments),
+    SummedAreaTableCommand(filters::summed_area_table::SummedAreaTableArguments),
+    GuidedFilterCommand(filters::guided_filter::GuidedFilterArguments),
+    ReplaceValueCommand(filters::replace_value::ReplaceValueArguments),
+);
+
+#[derive(Debug, Clone, usage_rs::Subcommands, Deserialize)]
 #[serde(tag = "filter", rename_all = "snake_case")]
 #[enum_dispatch(FilterCommandTraits)]
 pub enum FilterCommand {
     /// Reencode an array.
-    Reencode(FilterCombinedArgs<filters::reencode::ReencodeArguments>),
+    Reencode(ReencodeCommand),
     /// Crop an array given an offset and shape.
-    Crop(FilterCombinedArgs<filters::crop::CropArguments>),
+    Crop(CropCommand),
     /// Rescale array values given a multiplier and offset.
-    Rescale(FilterCombinedArgs<filters::rescale::RescaleArguments>),
+    Rescale(RescaleCommand),
     /// Clamp values between a minimum and maximum.
-    Clamp(FilterCombinedArgs<filters::clamp::ClampArguments>),
+    Clamp(ClampCommand),
     /// Return a binary image where the input is equal to some value.
-    Equal(FilterCombinedArgs<filters::equal::EqualArguments>),
+    Equal(EqualCommand),
     /// Downsample an image given a stride.
-    Downsample(FilterCombinedArgs<filters::downsample::DownsampleArguments>),
+    Downsample(DownsampleCommand),
     /// Compute the gradient magnitude.
-    GradientMagnitude(FilterCombinedArgs<filters::gradient_magnitude::GradientMagnitudeArguments>),
+    GradientMagnitude(GradientMagnitudeCommand),
     /// Apply a Gaussian kernel.
-    Gaussian(FilterCombinedArgs<filters::gaussian::GaussianArguments>),
+    Gaussian(GaussianCommand),
     /// Compute a summed area table (integral image).
-    SummedAreaTable(FilterCombinedArgs<filters::summed_area_table::SummedAreaTableArguments>),
+    SummedAreaTable(SummedAreaTableCommand),
     /// Apply a guided filter (edge-preserving noise filter).
-    GuidedFilter(FilterCombinedArgs<filters::guided_filter::GuidedFilterArguments>),
+    GuidedFilter(GuidedFilterCommand),
     /// Replace a value with another value.
-    ReplaceValue(FilterCombinedArgs<filters::replace_value::ReplaceValueArguments>),
+    ReplaceValue(ReplaceValueCommand),
 }

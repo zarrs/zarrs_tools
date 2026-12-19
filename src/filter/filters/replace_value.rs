@@ -1,4 +1,3 @@
-use clap::Parser;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
 use zarrs::{
@@ -9,10 +8,9 @@ use zarrs::{
 };
 
 use crate::{
-    parse_fill_value,
     progress::{Progress, ProgressCallback},
     type_dispatch::{retrieve_as, store_from, IntermediateType},
-    UnsupportedDataTypeError,
+    FillValueArg, UnsupportedDataTypeError,
 };
 
 use crate::filter::{
@@ -22,7 +20,7 @@ use crate::filter::{
     FilterArguments, FilterCommonArguments,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct ReplaceValueArguments {
     /// The value to change.
     ///
@@ -32,8 +30,8 @@ pub struct ReplaceValueArguments {
     ///   int/uint: 0
     ///   float: 0.0 "NaN" "Infinity" "-Infinity"
     ///   r*: "[0, 255]"
-    #[arg(allow_hyphen_values(true), value_parser = parse_fill_value)]
-    pub value: FillValueMetadata,
+    #[usage(allow_negative_numbers)]
+    pub value: FillValueArg,
     /// The replacement value.
     ///
     /// The value must be compatible with the data type.
@@ -42,8 +40,8 @@ pub struct ReplaceValueArguments {
     ///   int/uint: 0
     ///   float: 0.0 "NaN" "Infinity" "-Infinity"
     ///   r*: "[0, 255]"
-    #[arg(allow_hyphen_values(true), value_parser = parse_fill_value)]
-    pub replace: FillValueMetadata,
+    #[usage(allow_negative_numbers)]
+    pub replace: FillValueArg,
 }
 
 impl FilterArguments for ReplaceValueArguments {
@@ -56,8 +54,8 @@ impl FilterArguments for ReplaceValueArguments {
         common_args: &FilterCommonArguments,
     ) -> Result<Box<dyn FilterTraits>, FilterError> {
         Ok(Box::new(ReplaceValue::new(
-            self.value.clone(),
-            self.replace.clone(),
+            self.value.clone().into_inner(),
+            self.replace.clone().into_inner(),
             *common_args.chunk_limit(),
         )))
     }

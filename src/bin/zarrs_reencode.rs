@@ -2,7 +2,6 @@ use core::f32;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use clap::Parser;
 use indicatif::{ProgressBar, ProgressStyle};
 use zarrs::filesystem::{FilesystemStore, FilesystemStoreOptions};
 use zarrs::storage::{
@@ -25,10 +24,11 @@ use zarrs::storage::{
 use zarrs_opendal::AsyncOpendalStore;
 
 /// Reencode a Zarr array.
-#[derive(Parser, Debug)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli, Debug)]
+#[usage(bin = "zarrs_reencode")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 struct Args {
-    #[command(flatten)]
+    #[usage(flatten)]
     encoding: ZarrReencodingArgs,
 
     /// The zarr array input path or URL.
@@ -38,37 +38,37 @@ struct Args {
     path_out: String,
 
     /// Number of concurrent chunks.
-    #[arg(long)]
+    #[usage(long)]
     concurrent_chunks: Option<usize>,
 
     /// Ignore checksums.
     ///
     /// If set, checksum validation in codecs (e.g. crc32c) is skipped.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     ignore_checksums: bool,
 
     /// Validate written data.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     validate: bool,
 
     /// Print verbose information, such as the array header.
-    #[arg(long, short, default_value_t = false)]
+    #[usage(long, short)]
     verbose: bool,
 
     /// An optional chunk cache size (in bytes).
-    #[arg(long)]
+    #[usage(long)]
     cache_size: Option<u64>,
 
     /// An optional chunk cache size (in chunks).
-    #[arg(long)]
+    #[usage(long)]
     cache_chunks: Option<u64>,
 
     /// An optional per-thread chunk cache size (in bytes).
-    #[arg(long)]
+    #[usage(long)]
     cache_size_thread: Option<u64>,
 
     /// An optional per-thread chunk cache size (in chunks).
-    #[arg(long)]
+    #[usage(long)]
     cache_chunks_thread: Option<u64>,
 
     /// Write shape (optional). A comma separated list of the write size along each array dimension.
@@ -79,13 +79,13 @@ struct Args {
     ///
     /// Prefer to set the write shape to an integer multiple of the chunk shape to avoid unnecessary reads.
     ///
-    #[arg(long, verbatim_doc_comment, value_delimiter = ',')]
+    #[usage(long, verbatim_doc_comment, delimiter = ',')]
     write_shape: Option<Vec<NonZeroU64>>,
 
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
 }
 

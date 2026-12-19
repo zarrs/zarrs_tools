@@ -1,6 +1,5 @@
 use std::ops::AddAssign;
 
-use clap::Parser;
 use itertools::Itertools;
 use num_traits::{AsPrimitive, Zero};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -22,7 +21,7 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct SummedAreaTableArguments {}
 
 impl FilterArguments for SummedAreaTableArguments {

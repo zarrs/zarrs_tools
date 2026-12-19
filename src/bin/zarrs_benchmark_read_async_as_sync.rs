@@ -3,7 +3,6 @@ use std::{
     time::SystemTime,
 };
 
-use clap::Parser;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use zarrs::{
     array::{
@@ -18,30 +17,31 @@ use zarrs::{
 use zarrs_tools::calculate_chunk_and_codec_concurrency;
 
 /// Benchmark zarrs read throughput with the sync API.
-#[derive(Parser, Debug)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli, Debug)]
+#[usage(bin = "zarrs_benchmark_read_async_as_sync")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 struct Args {
     /// The path or URL of a zarr array.
     path: String,
 
     /// Number of concurrent chunks.
-    #[arg(long)]
+    #[usage(long)]
     concurrent_chunks: Option<usize>,
 
     /// Read the entire array in one operation.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     read_all: bool,
 
     /// Read inner-chunk-by-inner-chunk for sharded arrays.
     ///
     /// Ignored for unsharded arrays.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     inner_chunks: bool,
 
     /// Ignore checksums.
     ///
     /// If set, checksum validation in codecs (e.g. crc32c) is skipped.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     ignore_checksums: bool,
 }
 
