@@ -98,13 +98,16 @@ impl Downsample {
         })
     }
 
+    /// Downsample by taking the most common value (mode) in each window.
+    ///
+    /// If several values are equally common, the smallest of them is chosen, so the output is deterministic.
     pub fn apply_ndarray_discrete<TIn, TOut>(
         &self,
         input: ndarray::ArrayD<TIn>,
         progress: &Progress,
     ) -> ndarray::ArrayD<TOut>
     where
-        TIn: Copy + Send + Sync + PartialEq + Eq + core::hash::Hash + AsPrimitive<TOut>,
+        TIn: Copy + Send + Sync + Ord + core::hash::Hash + AsPrimitive<TOut>,
         TOut: Copy + Send + Sync + 'static,
     {
         progress.process(|| {
@@ -116,7 +119,14 @@ impl Downsample {
                 for element in &chunk {
                     *map.entry(*element).or_insert(0) += 1;
                 }
-                map.iter().max_by(|a, b| a.1.cmp(b.1)).unwrap().0.as_()
+                // HashMap iteration order is random, so break count ties by preferring the smaller value
+                map.iter()
+                    .max_by(|(value_a, count_a), (value_b, count_b)| {
+                        count_a.cmp(count_b).then_with(|| value_b.cmp(value_a))
+                    })
+                    .unwrap()
+                    .0
+                    .as_()
             })
         })
     }
@@ -175,7 +185,7 @@ impl Downsample {
         progress: &Progress,
     ) -> Result<(), FilterError>
     where
-        T: Copy + Send + Sync + PartialEq + Eq + core::hash::Hash + AsPrimitive<T> + 'static,
+        T: Copy + Send + Sync + Ord + core::hash::Hash + AsPrimitive<T> + 'static,
         u8: AsPrimitive<T>,
         i8: AsPrimitive<T>,
         i16: AsPrimitive<T>,
@@ -359,5 +369,27 @@ impl FilterTraits for Downsample {
         )?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::progress::{ProgressCallback, ProgressStats};
+
+    #[test]
+    fn downsample_discrete_ties_choose_smallest_value() {
+        let progress_callback = |_stats: ProgressStats| {};
+        let progress_callback = ProgressCallback::new(&progress_callback);
+        let progress = Progress::new(1, &progress_callback);
+        let downsample = Downsample::new(vec![2, 2], true, None);
+        // Each 2x2 window holds two values twice each, in different orders.
+        let input =
+            ndarray::array![[7u8, 3, 9, 9], [3, 7, 4, 4], [5, 2, 1, 6], [2, 5, 6, 1]].into_dyn();
+        for _ in 0..16 {
+            let output: ndarray::ArrayD<u8> =
+                downsample.apply_ndarray_discrete(input.clone(), &progress);
+            assert_eq!(output, ndarray::array![[3u8, 4], [2, 1]].into_dyn());
+        }
     }
 }
