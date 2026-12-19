@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Make discrete (mode) downsampling in `zarrs_filter downsample` and `zarrs_ome` deterministic: ties choose the smallest value
 - Allow `ignore_input_sharding` and the gradient magnitude `operator` to be omitted in a `zarrs_filter` run configuration
+- Fix a debug assertion failure in `zarrs_filter downsample` when changing the data type
 
 ## [0.8.1] - 2026-02-02
 

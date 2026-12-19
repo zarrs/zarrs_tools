@@ -316,9 +316,8 @@ impl FilterTraits for Downsample {
         Ok(())
     }
 
-    fn memory_per_chunk(&self, _chunk_input: ChunkInfo, chunk_output: ChunkInfo) -> usize {
-        debug_assert_eq!(_chunk_input.1, chunk_output.1);
-        let input = chunk_output.1.fixed_size().unwrap()
+    fn memory_per_chunk(&self, chunk_input: ChunkInfo, chunk_output: ChunkInfo) -> usize {
+        let input = chunk_input.1.fixed_size().unwrap()
             * usize::try_from(self.stride.iter().product::<u64>()).unwrap();
         let output = chunk_output.1.fixed_size().unwrap();
         input + output
@@ -391,5 +390,22 @@ mod tests {
                 downsample.apply_ndarray_discrete(input.clone(), &progress);
             assert_eq!(output, ndarray::array![[3u8, 4], [2, 1]].into_dyn());
         }
+    }
+
+    #[test]
+    fn downsample_memory_per_chunk_with_data_type_change() {
+        use std::num::NonZeroU64;
+        use zarrs::array::FillValue;
+
+        let downsample = Downsample::new(vec![2, 2], false, None);
+        let shape = [NonZeroU64::new(4).unwrap(), NonZeroU64::new(4).unwrap()];
+        let (uint8, float32) = (data_type::uint8(), data_type::float32());
+        let (fill_uint8, fill_float32) = (FillValue::from(0u8), FillValue::from(0.0f32));
+        let memory = downsample.memory_per_chunk(
+            (&shape, &uint8, &fill_uint8),
+            (&shape, &float32, &fill_float32),
+        );
+        // 4 input elements (1 byte each) per output element (4 bytes)
+        assert_eq!(memory, 4 + 4);
     }
 }
