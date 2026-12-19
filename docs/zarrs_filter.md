@@ -32,7 +32,7 @@ cargo install --features=filter zarrs_tools
 ```
 
 ## Usage
-See the [`zarrs_filter` CLI reference](cli/zarrs_filter.md) for the arguments of each filter, or run `zarrs_filter --help` and `zarrs_filter <FILTER> --help`.
+See the [`zarrs_filter` CLI reference](cli/zarrs_filter/index.md) for the arguments of each filter, or run `zarrs_filter --help` and `zarrs_filter <FILTER> --help`.
 
 ## Examples (CLI)
 ```bash
