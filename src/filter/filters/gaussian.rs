@@ -268,7 +268,7 @@ mod tests {
         let array_subset = array.subset_all();
         array.store_array_subset(
             &array_subset,
-            &(0..array_subset.num_elements_usize())
+            (0..array_subset.num_elements_usize())
                 .map(|u| ((u / array.shape()[1] as usize) + u % array.shape()[1] as usize) as f32)
                 .collect::<Vec<f32>>(),
         )?;

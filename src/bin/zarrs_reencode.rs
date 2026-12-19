@@ -1,4 +1,3 @@
-use core::f32;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
