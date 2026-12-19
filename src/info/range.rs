@@ -77,13 +77,17 @@ pub fn calculate_range<TStorage: ReadableStorageTraits + 'static>(
     }
 }
 
+/// Calculate the minimum and maximum element of an array.
+///
+/// `t_lowest` and `t_highest` are the lowest and highest values of `T` (e.g. `T::MIN` and `T::MAX`, or infinities for floats).
+/// Elements that do not compare (e.g. NaN) are ignored.
 pub fn calculate_range_t<
     TStorage: ReadableStorageTraits + 'static,
     T: ElementOwned + PartialOrd + Send + Sync,
 >(
     array: &Array<TStorage>,
-    t_min: T,
-    t_max: T,
+    t_lowest: T,
+    t_highest: T,
     chunk_limit: usize,
 ) -> Result<(T, T), ArrayError> {
     let chunks = ArraySubset::new_with_shape(array.chunk_grid_shape().to_vec());
@@ -91,7 +95,8 @@ pub fn calculate_range_t<
     let chunk_min_max = |chunk_indices: ArrayIndicesTinyVec| {
         // TODO: Codec concurrent limit
         let elements: Vec<T> = array.retrieve_chunk(&chunk_indices)?;
-        let (mut min, mut max) = (t_min.clone(), t_max.clone());
+        // Start from the opposite extremes so that any element replaces them
+        let (mut min, mut max) = (t_highest.clone(), t_lowest.clone());
         for element in &elements {
             min = if element < &min { element.clone() } else { min };
             max = if element > &max { element.clone() } else { max };
@@ -105,11 +110,48 @@ pub fn calculate_range_t<
         .try_reduce_with(|(amin, amax), (bmin, bmax)| {
             Ok({
                 let min = if amin < bmin { amin } else { bmin };
-                let max = if amax < bmax { amax } else { bmax };
+                let max = if amax > bmax { amax } else { bmax };
                 (min, max)
             })
         })
         .expect("a value since the chunk is not empty")?;
 
     Ok((min, max))
+}
+
+#[cfg(test)]
+mod tests {
+    use zarrs::{
+        array::{data_type, ArrayBuilder},
+        filesystem::FilesystemStore,
+    };
+
+    use super::*;
+
+    #[test]
+    fn range_uint16() -> Result<(), Box<dyn std::error::Error>> {
+        let path = tempfile::TempDir::new()?;
+        let store = FilesystemStore::new(path.path())?;
+        let array = ArrayBuilder::new(vec![4, 4], vec![2, 2], data_type::uint16(), 0u16)
+            .build(store.into(), "/")?;
+        array.store_array_subset(
+            &array.subset_all(),
+            (0..16u16).map(|v| v * 10 + 5).collect::<Vec<u16>>(),
+        )?;
+        let (min, max) = calculate_range_t(&array, u16::MIN, u16::MAX, 2)?;
+        assert_eq!((min, max), (5, 155));
+        Ok(())
+    }
+
+    #[test]
+    fn range_float32() -> Result<(), Box<dyn std::error::Error>> {
+        let path = tempfile::TempDir::new()?;
+        let store = FilesystemStore::new(path.path())?;
+        let array = ArrayBuilder::new(vec![4], vec![2], data_type::float32(), 0.0f32)
+            .build(store.into(), "/")?;
+        array.store_array_subset(&array.subset_all(), vec![1.5f32, -2.0, f32::NAN, 3.25])?;
+        let (min, max) = calculate_range_t(&array, f32::NEG_INFINITY, f32::INFINITY, 2)?;
+        assert_eq!((min, max), (-2.0, 3.25));
+        Ok(())
+    }
 }
