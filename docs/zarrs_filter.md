@@ -5,17 +5,7 @@ Apply simple image filters (transformations) to an array.
 > [!WARNING]
 > `zarrs_filter` is highly experimental, has had limited production testing, and is sparsely documented.
 
-The filters currently supported are:
- - **reencode**:            Reencode (change encoding, data type, etc.).
- - **crop**:                Crop given an offset and shape.
- - **rescale**:             Rescale values given a multiplier and offset.
- - **clamp**:               Clamp values between a minimum and maximum.
- - **equal**:               Return a binary image where the input is equal to some value.
- - **downsample**:          Downsample given a stride.
- - **gradient-magnitude**:  Compute the gradient magnitude.
- - **gaussian**:            Apply a Gaussian kernel.
- - **summed area table**:   Compute the summed area table.
- - **guided filter**:       Apply a guided filter (edge-preserving noise filter).
+The supported filters are listed in the [`zarrs_filter` CLI reference](cli/zarrs_filter/), which has a page for each filter.
 
 ## Installation
 `zarrs_filter` is installed with the `filter` feature of `zarrs_tools`.
