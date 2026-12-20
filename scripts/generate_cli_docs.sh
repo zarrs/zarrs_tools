@@ -2,6 +2,8 @@
 # Generate the CLI reference pages in docs/cli/ from each binary's usage spec.
 # A binary with subcommands gets a directory with an index page and a page per subcommand;
 # the others get a single page.
+# The index is renamed from index.md (hardcoded by usage) to README.md, so GitHub renders it in
+# the directory listing.
 #
 # Requires the `usage` CLI (https://usage.jdx.dev), e.g. `cargo binstall usage-cli@7.6.1`.
 # CI checks that the committed pages match the output of this script.
@@ -36,4 +38,5 @@ for bin in "${multi_page_bins[@]}"; do
     usage lint - <<<"${spec}"
     usage generate markdown -f - --multi --out-dir "docs/cli/${bin}" --url-prefix . \
         --template index=scripts/usage_index.md.tera <<<"${spec}"
+    mv "docs/cli/${bin}/index.md" "docs/cli/${bin}/README.md"
 done

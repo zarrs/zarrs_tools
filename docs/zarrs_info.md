@@ -17,7 +17,7 @@ cargo install --features=info zarrs_tools
 ```
 
 ## Usage
-See the [`zarrs_info` CLI reference](cli/zarrs_info/index.md), or run `zarrs_info --help`.
+See the [`zarrs_info` CLI reference](cli/zarrs_info/), or run `zarrs_info --help`.
 
 ## Examples
 
