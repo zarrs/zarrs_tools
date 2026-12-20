@@ -29,8 +29,10 @@ global = "ubuntu-latest"
 runner = "ubuntu-24.04-arm"
 container = { image = "quay.io/pypa/manylinux_2_28_aarch64", host = "aarch64-unknown-linux-musl" }
 
+# musl targets are built on a runner of the other architecture so that dist cross-compiles with cargo-zigbuild.
+# Zig provides a musl C++ toolchain (needed by blosc-src -> snappy), which musl-tools lacks.
 [dist.github-custom-runners.aarch64-unknown-linux-musl]
-runner = "ubuntu-24.04-arm"
+runner = "ubuntu-24.04"
 
 [dist.github-custom-runners.aarch64-pc-windows-msvc]
 runner = "windows-11-arm"
@@ -40,7 +42,7 @@ runner = "ubuntu-latest"
 container = { image = "quay.io/pypa/manylinux_2_28_x86_64", host = "x86_64-unknown-linux-musl" }
 
 [dist.github-custom-runners.x86_64-unknown-linux-musl]
-runner = "ubuntu-24.04"
+runner = "ubuntu-24.04-arm"
 
 [dist.github-custom-runners.x86_64-pc-windows-msvc]
 runner = "windows-latest"
