@@ -3,6 +3,7 @@ use std::ops::AddAssign;
 use itertools::Itertools;
 use num_traits::{AsPrimitive, Zero};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use serde::{Deserialize, Serialize};
 use zarrs::{
     array::{data_type, Array, ArrayIndicesTinyVec, ArraySubset, DataType, Element, ElementOwned},
@@ -193,11 +194,10 @@ impl FilterTraits for SummedAreaTable {
                 .collect_vec();
             let chunks_dim = ArraySubset::new_with_shape(chunk_grid_shape_dim);
             let indices = chunks_dim.indices();
-            rayon_iter_concurrent_limit::iter_concurrent_limit!(
-                chunk_limit,
-                indices,
-                try_for_each,
-                |chunk_start_dim: ArrayIndicesTinyVec| {
+            indices
+                .into_par_iter()
+                .concurrent_limit(chunk_limit)
+                .try_for_each(|chunk_start_dim: ArrayIndicesTinyVec| {
                     macro_rules! apply {
                         ([$( ( $dt_out:ty, $type_out:ty ) ),* ]) => {
                             {
@@ -232,8 +232,7 @@ impl FilterTraits for SummedAreaTable {
                         (data_type::Float64DataType, f64)
                     ]);
                     Ok::<_, FilterError>(())
-                }
-            )?;
+                })?;
         }
 
         Ok(())

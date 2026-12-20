@@ -16,7 +16,7 @@ use std::{
 
 use progress::{Progress, ProgressCallback};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use rayon_iter_concurrent_limit::iter_concurrent_limit;
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use serde::{Deserialize, Serialize};
 use zarrs::array::chunk_cache::{
     ChunkCache, ChunkCacheDecodedLruChunkLimit, ChunkCacheDecodedLruChunkLimitThreadLocal,
@@ -836,11 +836,10 @@ pub fn do_reencode(
 
     let indices = chunks.indices();
     if array_in.data_type() == array_out.data_type() {
-        iter_concurrent_limit!(
-            chunks_concurrent_limit,
-            indices,
-            try_for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunks_concurrent_limit)
+            .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 let chunk_subset = array_out.chunk_subset(&chunk_indices).unwrap();
                 if let Some(write_shape) = &write_shape {
                     use zarrs::array::ChunkGridTraits;
@@ -896,8 +895,7 @@ pub fn do_reencode(
                     progress.next();
                 }
                 Ok::<_, ArrayError>(())
-            }
-        )?;
+            })?;
     } else {
         // Data type conversion required
         let convert_data = |chunk_indices: ArrayIndicesTinyVec| {
@@ -943,7 +941,10 @@ pub fn do_reencode(
             Ok::<_, anyhow::Error>(())
         };
 
-        iter_concurrent_limit!(chunks_concurrent_limit, indices, try_for_each, convert_data)?;
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunks_concurrent_limit)
+            .try_for_each(convert_data)?;
     }
 
     let duration = start.elapsed().unwrap().as_secs_f32();

@@ -4,6 +4,7 @@ use std::{
 };
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use zarrs::{
     array::{
         ArrayBytes, ArrayIndicesTinyVec, ArrayShardedExt, ArrayShardedReadableExt,
@@ -99,18 +100,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let codec_options = CodecOptions::default().with_concurrent_target(codec_concurrent_target);
         let shard_index_cache = ArrayShardedReadableExtCache::new(&array);
 
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunks_concurrent_limit,
-            inner_chunk_indices,
-            for_each,
-            |inner_chunk_indices: ArrayIndicesTinyVec| {
+        inner_chunk_indices
+            .into_par_iter()
+            .concurrent_limit(chunks_concurrent_limit)
+            .for_each(|inner_chunk_indices: ArrayIndicesTinyVec| {
                 // println!("Chunk/shard: {:?}", chunk_indices);
                 let bytes: ArrayBytes = array
                     .retrieve_subchunk_opt(&shard_index_cache, &inner_chunk_indices, &codec_options)
                     .unwrap();
                 *bytes_decoded.lock().unwrap() += bytes.size();
-            }
-        );
+            });
     } else {
         let chunks = ArraySubset::new_with_shape(array.chunk_grid_shape().to_vec());
         let chunk_indices = chunks.indices();
@@ -129,18 +128,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // println!("chunks_concurrent_limit {chunks_concurrent_limit:?} codec_concurrent_target {codec_concurrent_target:?}");
         // NOTE: Could init memory per split with for_each_init and then reuse it with retrieve_chunk_into_array_view_opt.
         //       But that might be cheating against tensorstore.
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunks_concurrent_limit,
-            chunk_indices,
-            for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        chunk_indices
+            .into_par_iter()
+            .concurrent_limit(chunks_concurrent_limit)
+            .for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 // println!("Chunk/shard: {:?}", chunk_indices);
                 let bytes: ArrayBytes = array
                     .retrieve_chunk_opt(&chunk_indices, &codec_options)
                     .unwrap();
                 *bytes_decoded.lock().unwrap() += bytes.size();
-            }
-        );
+            });
     }
     let bytes_decoded = bytes_decoded.into_inner()?;
     let duration = SystemTime::now().duration_since(start)?.as_secs_f32();

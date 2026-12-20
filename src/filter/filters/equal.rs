@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use serde::{Deserialize, Serialize};
 use zarrs::{
     array::{
@@ -153,11 +154,10 @@ impl FilterTraits for Equal {
         };
 
         let indices = chunks.indices();
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunk_limit,
-            indices,
-            try_for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunk_limit)
+            .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 let input_output_subset = output.chunk_subset_bounded(&chunk_indices).unwrap();
 
                 macro_rules! apply {
@@ -214,7 +214,6 @@ impl FilterTraits for Equal {
 
                 progress.next();
                 Ok(())
-            }
-        )
+            })
     }
 }

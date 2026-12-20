@@ -1538,6 +1538,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rayon_iter_concurrent_limit"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d341138625c40829f3220c2d8ed5d489b5cc1d5825525274c410f9bca449c48"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2583,7 +2592,7 @@ dependencies = [
  "paste",
  "quick_cache",
  "rayon",
- "rayon_iter_concurrent_limit",
+ "rayon_iter_concurrent_limit 0.2.0",
  "serde",
  "serde_json",
  "thiserror",
@@ -2779,7 +2788,7 @@ dependencies = [
  "ome_zarr_metadata",
  "opendal",
  "rayon",
- "rayon_iter_concurrent_limit",
+ "rayon_iter_concurrent_limit 0.3.0",
  "serde",
  "serde_json",
  "sysinfo",

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use num_traits::{AsPrimitive, FromPrimitive};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use serde::{Deserialize, Serialize};
 use zarrs::{
     array::{data_type, Array, ArrayIndicesTinyVec, ArraySubset, DataType},
@@ -354,18 +355,16 @@ impl FilterTraits for Downsample {
         };
 
         let indices = chunks.indices();
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunk_limit,
-            indices,
-            try_for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunk_limit)
+            .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 let output_subset = output.chunk_subset_bounded(&chunk_indices).unwrap();
                 let input_subset = self.input_subset(input.shape(), &output_subset);
                 self.apply_chunk(input, output, &input_subset, &output_subset, &progress)?;
                 progress.next();
                 Ok::<_, FilterError>(())
-            }
-        )?;
+            })?;
 
         Ok(())
     }

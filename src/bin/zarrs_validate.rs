@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use indicatif::{ProgressBar, ProgressStyle};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use rayon_iter_concurrent_limit::iter_concurrent_limit;
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use zarrs::array::{ArrayBytes, ArrayIndicesTinyVec, ArraySubset, CodecOptions};
 use zarrs::filesystem::{FilesystemStore, FilesystemStoreOptions};
 use zarrs::storage::{
@@ -140,11 +140,10 @@ fn try_main() -> anyhow::Result<String> {
     bar.set_length(num_iterations as u64);
     let indices = chunks.indices();
     let step = AtomicU64::new(0);
-    iter_concurrent_limit!(
-        chunks_concurrent_limit,
-        indices,
-        try_for_each,
-        |chunk_indices: ArrayIndicesTinyVec| {
+    indices
+        .into_par_iter()
+        .concurrent_limit(chunks_concurrent_limit)
+        .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
             let step = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             bar.set_position(step);
             let chunk_subset = array1.chunk_subset(&chunk_indices).unwrap();
@@ -157,8 +156,7 @@ fn try_main() -> anyhow::Result<String> {
             } else {
                 anyhow::bail!("Data differs in region: {chunk_subset}");
             }
-        }
-    )?;
+        })?;
     bar.finish_and_clear();
 
     Ok(format!("Success: {} and {} match", args.first, args.second))
