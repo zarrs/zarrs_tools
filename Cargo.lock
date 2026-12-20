@@ -895,6 +895,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "itertools"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
+dependencies = [
+ "either",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2553,7 +2562,7 @@ dependencies = [
  "getrandom 0.3.4",
  "half",
  "inventory",
- "itertools",
+ "itertools 0.14.0",
  "itoa",
  "libz-sys",
  "log",
@@ -2592,7 +2601,7 @@ checksum = "7585f35de13317e44ce7ce33a2088b65f18af423bcdd71293d922b3084a5a452"
 dependencies = [
  "derive_more",
  "inventory",
- "itertools",
+ "itertools 0.14.0",
  "rayon",
  "thiserror",
  "tinyvec",
@@ -2624,7 +2633,7 @@ dependencies = [
  "derive_more",
  "futures",
  "inventory",
- "itertools",
+ "itertools 0.14.0",
  "rayon",
  "thiserror",
  "unsafe_cell_slice",
@@ -2661,7 +2670,7 @@ checksum = "02e51b2214b78ecabd9bd34a28a90f2190cbd2fd01b3f045d2efb295ff8e391a"
 dependencies = [
  "bytes",
  "derive_more",
- "itertools",
+ "itertools 0.14.0",
  "libc",
  "lru",
  "page_size",
@@ -2737,7 +2746,7 @@ dependencies = [
  "bytes",
  "derive_more",
  "futures",
- "itertools",
+ "itertools 0.14.0",
  "thiserror",
  "unsafe_cell_slice",
 ]
@@ -2754,7 +2763,7 @@ dependencies = [
  "futures",
  "half",
  "indicatif",
- "itertools",
+ "itertools 0.16.0",
  "mimalloc",
  "ndarray",
  "num-traits",
