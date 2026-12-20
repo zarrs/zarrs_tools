@@ -1,6 +1,6 @@
 use indicatif::{DecimalBytes, ProgressBar, ProgressStyle};
 use rayon::{iter::ParallelIterator, prelude::IntoParallelIterator};
-use rayon_iter_concurrent_limit::iter_concurrent_limit;
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use std::{io::Read, path::PathBuf, sync::atomic::AtomicUsize};
 use zarrs_tools::{get_array_builder, DataTypeArg, ZarrEncodingArgs};
 
@@ -228,7 +228,10 @@ fn stdin_to_array(
             .unwrap();
         Ok::<_, anyhow::Error>(())
     };
-    iter_concurrent_limit!(concurrent_chunks, 0..n_blocks, try_for_each, op)?;
+    (0..n_blocks)
+        .into_par_iter()
+        .concurrent_limit(concurrent_chunks)
+        .try_for_each(op)?;
     Ok(bytes_read.load(std::sync::atomic::Ordering::Relaxed))
 }
 

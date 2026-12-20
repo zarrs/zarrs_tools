@@ -41,7 +41,7 @@ num-traits = "0.2.18"
 ome_zarr_metadata = { version = "0.3.1", optional = true }
 opendal = { version = "0.55.0", default-features = false, features = ["services-fs", "services-http"] } # , "services-s3"
 rayon = "1.10.0"
-rayon_iter_concurrent_limit = "0.2.0"
+rayon_iter_concurrent_limit = "0.3.0"
 serde = { version = "1.0.197", features = ["derive"] }
 serde_json = "1.0.107"
 sysinfo = { version = "0.37.2", default-features = false, features = ["system"] }

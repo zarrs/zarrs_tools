@@ -1,6 +1,7 @@
 use rayon::iter::{
     IndexedParallelIterator, IntoParallelIterator, IntoParallelRefMutIterator, ParallelIterator,
 };
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use serde::{Deserialize, Serialize};
 use zarrs::{
     array::{data_type, Array, ArrayIndicesTinyVec, ArraySubset, DataType},
@@ -244,14 +245,12 @@ impl FilterTraits for GuidedFilter {
         };
 
         let indices = chunks.indices();
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunk_limit,
-            indices,
-            try_for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunk_limit)
+            .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 self.apply_chunk(input, output, &chunk_indices, &progress)
-            }
-        )?;
+            })?;
 
         Ok(())
     }

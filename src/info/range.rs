@@ -1,6 +1,6 @@
 use half::{bf16, f16};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use rayon_iter_concurrent_limit::iter_concurrent_limit;
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use zarrs::{
     array::{data_type, Array, ArrayError, ArrayIndicesTinyVec, ArraySubset, ElementOwned},
     storage::ReadableStorageTraits,
@@ -105,7 +105,10 @@ pub fn calculate_range_t<
     };
 
     let indices = chunks.indices();
-    let iter_min_max = iter_concurrent_limit!(chunk_limit, indices, map, chunk_min_max);
+    let iter_min_max = indices
+        .into_par_iter()
+        .concurrent_limit(chunk_limit)
+        .map(chunk_min_max);
     let (min, max) = iter_min_max
         .try_reduce_with(|(amin, amax), (bmin, bmax)| {
             Ok({

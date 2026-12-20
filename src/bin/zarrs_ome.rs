@@ -14,6 +14,7 @@ use ome_zarr_metadata::v0_5::{
     CoordinateTransformTranslation, MultiscaleImageDataset, MultiscaleImageMetadata,
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rayon_iter_concurrent_limit::ConcurrentLimit;
 use zarrs::{
     array::{
         codec::array_to_bytes::sharding::ShardingCodec, data_type, Array, ArrayCodecTraits,
@@ -696,11 +697,10 @@ fn run() -> Result<(), anyhow::Error> {
 
         // Apply
         let indices = chunks.indices();
-        rayon_iter_concurrent_limit::iter_concurrent_limit!(
-            chunk_limit,
-            indices,
-            try_for_each,
-            |chunk_indices: ArrayIndicesTinyVec| {
+        indices
+            .into_par_iter()
+            .concurrent_limit(chunk_limit)
+            .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 macro_rules! discrete_or_continuous {
                     ( $t:ty ) => {{
                         if cli.discrete {
@@ -779,8 +779,7 @@ fn run() -> Result<(), anyhow::Error> {
 
                 progress.next();
                 Ok::<_, FilterError>(())
-            }
-        )?;
+            })?;
 
         // Append multiscales dataset metadata
         let dataset = MultiscaleImageDataset {
