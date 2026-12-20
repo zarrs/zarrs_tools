@@ -1,17 +1,16 @@
-use clap::Parser;
 use serde::Deserialize;
 
 use crate::ZarrReencodingArgs;
 
-#[derive(Debug, Clone, Parser, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Deserialize)]
 pub struct FilterCommonArguments {
     /// Reencoding args.
-    #[command(flatten)]
+    #[usage(flatten)]
     #[serde(flatten)]
     reencode: ZarrReencodingArgs,
     /// The maximum number of chunks concurrently processed.
     /// Inherits the top level arg if left unset.
-    #[arg(long)]
+    #[usage(long)]
     chunk_limit: Option<usize>,
 }
 

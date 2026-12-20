@@ -1,7 +1,5 @@
 use std::{error::Error, sync::Arc};
 
-use clap::{Parser, Subcommand};
-use rayon::current_num_threads;
 use serde::Serialize;
 use serde_json::Number;
 use zarrs::{
@@ -16,14 +14,18 @@ use zarrs::{
 /// Get information about a Zarr array or group.
 ///
 /// Outputs are JSON encoded.
-#[derive(Parser)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli)]
+#[usage(bin = "zarrs_info")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error", subcommand_precedence_over_arg)]
 struct Cli {
     /// The maximum number of chunks concurrently processed.
     ///
-    /// Defaults to the RAYON_NUM_THREADS environment variable or the number of logical CPUs.
     /// Consider reducing this for images with large chunk sizes or on systems with low memory availability.
-    #[arg(long, default_value_t = current_num_threads())]
+    #[usage(
+        long,
+        default_fn = rayon::current_num_threads,
+        default_note = "the `RAYON_NUM_THREADS` environment variable or the number of logical CPUs"
+    )]
     chunk_limit: usize,
 
     /// Path to the Zarr input array or group.
@@ -32,21 +34,24 @@ struct Cli {
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
 
-    #[command(subcommand)]
+    #[usage(subcommand)]
     command: InfoCommand,
 }
 
-#[derive(Parser, Debug)]
+#[derive(usage_rs::Args, Debug)]
 struct HistogramParams {
+    /// The number of bins.
     n_bins: usize,
+    /// The lower edge of the first bin.
     min: f64,
+    /// The upper edge of the last bin.
     max: f64,
 }
 
-#[derive(Subcommand, Debug)]
+#[derive(usage_rs::Subcommands, Debug)]
 enum InfoCommand {
     /// Get the array/group metadata.
     Metadata,

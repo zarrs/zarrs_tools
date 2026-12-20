@@ -1,6 +1,5 @@
 use std::ops::AddAssign;
 
-use clap::Parser;
 use itertools::Itertools;
 use num_traits::{AsPrimitive, Zero};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -22,7 +21,7 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct SummedAreaTableArguments {}
 
 impl FilterArguments for SummedAreaTableArguments {
@@ -241,66 +240,6 @@ impl FilterTraits for SummedAreaTable {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use crate::progress::ProgressStats;
-
-    use super::*;
-    use std::error::Error;
-    use zarrs::array::{data_type, ArrayBuilder};
-
-    #[test]
-    fn summed_area_table() -> Result<(), Box<dyn Error>> {
-        let path = tempfile::TempDir::new()?;
-        let store = FilesystemStore::new(path.path())?;
-        let array = ArrayBuilder::new(vec![6, 6], vec![2, 2], data_type::uint8(), 0u8)
-            .build(store.into(), "/")?;
-        let array_subset = array.subset_all();
-        let elements_in: ndarray::ArrayD<u8> = ndarray::array![
-            [31, 2, 4, 33, 5, 36],
-            [12, 26, 9, 10, 29, 25],
-            [13, 17, 21, 22, 20, 18],
-            [24, 23, 15, 16, 14, 19],
-            [30, 8, 28, 27, 11, 7],
-            [1, 35, 34, 3, 32, 6],
-        ]
-        .into_dyn();
-        array.store_array_subset(&array_subset, elements_in)?;
-
-        let elements: ndarray::ArrayD<u8> = array.retrieve_array_subset(&array_subset)?;
-        println!("{elements:?}");
-
-        let path = tempfile::TempDir::new()?;
-        let store: FilesystemStore = FilesystemStore::new(path.path())?;
-        let mut array_output = array
-            .builder()
-            .data_type(data_type::uint16())
-            .fill_value(0u16)
-            .build(store.into(), "/")?;
-        let progress_callback = |_stats: ProgressStats| {};
-        SummedAreaTable::new(None).apply(
-            &array,
-            &mut array_output,
-            &ProgressCallback::new(&progress_callback),
-        )?;
-        let elements: ndarray::ArrayD<u16> = array_output.retrieve_array_subset(&array_subset)?;
-        println!("{elements:?}");
-
-        let elements_ref: ndarray::ArrayD<u16> = ndarray::array![
-            [31, 33, 37, 70, 75, 111],
-            [43, 71, 84, 127, 161, 222],
-            [56, 101, 135, 200, 254, 333],
-            [80, 148, 197, 278, 346, 444],
-            [110, 186, 263, 371, 450, 555],
-            [111, 222, 333, 444, 555, 666],
-        ]
-        .into_dyn();
-        approx::assert_abs_diff_eq!(elements, elements_ref);
-
-        Ok(())
-    }
-}
-
 /// Computes the summed area table on a single ndarray. Not suitable for computing on an entire zarr array.
 // FIXME: Generic
 pub fn summed_area_table_inplace(mut array: ndarray::ArrayD<f64>) -> ndarray::ArrayD<f64> {
@@ -391,4 +330,64 @@ pub fn summed_area_table_mean(
         .map(|(p0, p1)| p1 - p0 + 1)
         .product::<usize>();
     sum / n_elements as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::progress::ProgressStats;
+
+    use super::*;
+    use std::error::Error;
+    use zarrs::array::{data_type, ArrayBuilder};
+
+    #[test]
+    fn summed_area_table() -> Result<(), Box<dyn Error>> {
+        let path = tempfile::TempDir::new()?;
+        let store = FilesystemStore::new(path.path())?;
+        let array = ArrayBuilder::new(vec![6, 6], vec![2, 2], data_type::uint8(), 0u8)
+            .build(store.into(), "/")?;
+        let array_subset = array.subset_all();
+        let elements_in: ndarray::ArrayD<u8> = ndarray::array![
+            [31, 2, 4, 33, 5, 36],
+            [12, 26, 9, 10, 29, 25],
+            [13, 17, 21, 22, 20, 18],
+            [24, 23, 15, 16, 14, 19],
+            [30, 8, 28, 27, 11, 7],
+            [1, 35, 34, 3, 32, 6],
+        ]
+        .into_dyn();
+        array.store_array_subset(&array_subset, elements_in)?;
+
+        let elements: ndarray::ArrayD<u8> = array.retrieve_array_subset(&array_subset)?;
+        println!("{elements:?}");
+
+        let path = tempfile::TempDir::new()?;
+        let store: FilesystemStore = FilesystemStore::new(path.path())?;
+        let mut array_output = array
+            .builder()
+            .data_type(data_type::uint16())
+            .fill_value(0u16)
+            .build(store.into(), "/")?;
+        let progress_callback = |_stats: ProgressStats| {};
+        SummedAreaTable::new(None).apply(
+            &array,
+            &mut array_output,
+            &ProgressCallback::new(&progress_callback),
+        )?;
+        let elements: ndarray::ArrayD<u16> = array_output.retrieve_array_subset(&array_subset)?;
+        println!("{elements:?}");
+
+        let elements_ref: ndarray::ArrayD<u16> = ndarray::array![
+            [31, 33, 37, 70, 75, 111],
+            [43, 71, 84, 127, 161, 222],
+            [56, 101, 135, 200, 254, 333],
+            [80, 148, 197, 278, 346, 444],
+            [110, 186, 263, 371, 450, 555],
+            [111, 222, 333, 444, 555, 666],
+        ]
+        .into_dyn();
+        approx::assert_abs_diff_eq!(elements, elements_ref);
+
+        Ok(())
+    }
 }

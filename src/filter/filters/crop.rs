@@ -1,4 +1,3 @@
-use clap::Parser;
 use num_traits::AsPrimitive;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
@@ -12,21 +11,19 @@ use crate::{
         calculate_chunk_limit,
         filter_error::FilterError,
         filter_traits::{ChunkInfo, FilterTraits},
-        FilterArguments, FilterCommonArguments,
+        CommaSeparated, FilterArguments, FilterCommonArguments,
     },
     progress::{Progress, ProgressCallback},
     type_dispatch::{retrieve_as, store_from, IntermediateType},
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct CropArguments {
     /// Crop offset, comma delimited.
-    #[arg(required = true, value_delimiter = ',')]
-    pub offset: Vec<u64>,
+    pub offset: CommaSeparated<u64>,
     /// Crop shape, comma delimited.
-    #[arg(required = true, value_delimiter = ',')]
-    pub shape: Vec<u64>,
+    pub shape: CommaSeparated<u64>,
 }
 
 impl FilterArguments for CropArguments {
@@ -39,8 +36,8 @@ impl FilterArguments for CropArguments {
         common_args: &FilterCommonArguments,
     ) -> Result<Box<dyn FilterTraits>, FilterError> {
         Ok(Box::new(Crop::new(
-            self.offset.clone(),
-            self.shape.clone(),
+            self.offset.to_vec(),
+            self.shape.to_vec(),
             *common_args.chunk_limit(),
         )))
     }

@@ -1,0 +1,39 @@
+{#- The `usage generate markdown --multi` index page, passed with `--template index=...`.
+    Based on the built-in index template of usage-lib 7.6.1, which drops the command's about text.
+    This one keeps it, and lists the metadata as the single-page template does. -#}
+{%- set about = spec.about_long | default(value=spec.about | default(value="")) %}
+{%- set cmd = spec.cmd %}
+{%- set full_cmd = cmd.full_cmd | join(sep=" ") %}
+{{- "#" | repeat(count=header_level) }} `{{ (spec.bin ~ " " ~ full_cmd) | trim }}`
+
+{%- if spec.version %}
+- **Version:** {{ spec.version }}{% endif %}
+{%- if spec.author %}
+- **Author:** {{ spec.author }}{% endif %}
+{%- if spec.license %}
+- **License:** {{ spec.license }}{% endif %}
+{%- if spec.repository %}
+- **Repository:** {{ spec.repository }}{% endif %}
+
+{%- if about %}
+
+{{ about }}
+{% endif %}
+
+{%- include "cmd_template.md.tera" %}
+
+{%- set header_level = header_level + 1 %}
+
+{%- for cmd in all_commands | filter(attribute="hide", value=false) %}
+{%- if loop.first %}
+
+{{ "#" | repeat(count=header_level) }} Subcommands
+{% endif %}
+- [`{{ (spec.bin ~ " " ~ cmd.usage) | trim }}`]({{ url_prefix }}/{{ cmd.full_cmd | join(sep="/") }}{{ link_extension }}){%- if default_command and cmd.full_cmd | join(sep=" ") == default_command %} (default){%- endif %}
+{%- endfor %}
+{%- if config.props or config.files %}
+
+{{ "#" | repeat(count=header_level) }} Configuration
+
+- [Settings]({{ url_prefix }}/{{ config_link }})
+{%- endif -%}

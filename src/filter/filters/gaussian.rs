@@ -1,6 +1,5 @@
 use std::iter::Sum;
 
-use clap::Parser;
 use itertools::Itertools;
 use ndarray::ArrayD;
 use num_traits::Float;
@@ -17,21 +16,19 @@ use crate::{
         filter_error::FilterError,
         filter_traits::{ChunkInfo, FilterTraits},
         kernel::apply_1d_kernel,
-        ArraySubsetOverlap, FilterArguments, FilterCommonArguments,
+        ArraySubsetOverlap, CommaSeparated, FilterArguments, FilterCommonArguments,
     },
     progress::{Progress, ProgressCallback},
     type_dispatch::{retrieve_ndarray_as, store_ndarray_from, IntermediateType},
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize, Default)]
 pub struct GaussianArguments {
     /// Gaussian kernel sigma per axis, comma delimited.
-    #[arg(required = true, value_delimiter = ',')]
-    sigma: Vec<f32>,
+    sigma: CommaSeparated<f32>,
     /// Gaussian kernel half size per axis, comma delimited. Kernel is 2 x half size + 1.
-    #[arg(required = true, value_delimiter = ',')]
-    kernel_half_size: Vec<u64>,
+    kernel_half_size: CommaSeparated<u64>,
 }
 
 impl FilterArguments for GaussianArguments {
@@ -44,8 +41,8 @@ impl FilterArguments for GaussianArguments {
         common_args: &FilterCommonArguments,
     ) -> Result<Box<dyn FilterTraits>, FilterError> {
         Ok(Box::new(Gaussian::new(
-            self.sigma.clone(),
-            self.kernel_half_size.clone(),
+            self.sigma.to_vec(),
+            self.kernel_half_size.to_vec(),
             *common_args.chunk_limit(),
         )))
     }
@@ -271,7 +268,7 @@ mod tests {
         let array_subset = array.subset_all();
         array.store_array_subset(
             &array_subset,
-            &(0..array_subset.num_elements_usize())
+            (0..array_subset.num_elements_usize())
                 .map(|u| ((u / array.shape()[1] as usize) + u % array.shape()[1] as usize) as f32)
                 .collect::<Vec<f32>>(),
         )?;

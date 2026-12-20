@@ -69,21 +69,24 @@ pub trait FilterTraits {
 
         if let Some(data_type) = &reencoding_args.data_type {
             // Use explicitly set data type
-            let data_type = DataType::from_metadata(data_type).unwrap();
+            let data_type = DataType::from_metadata(&**data_type).unwrap();
             if reencoding_args.fill_value.is_none() {
                 // Convert fill value to new data type if no explicit fill value set
-                reencoding_args.fill_value =
-                    Some(data_type.metadata_fill_value(&convert_fill_value(
-                        array_input.data_type(),
-                        array_input.fill_value(),
-                        &data_type,
-                    ))?);
+                reencoding_args.fill_value = Some(
+                    data_type
+                        .metadata_fill_value(&convert_fill_value(
+                            array_input.data_type(),
+                            array_input.fill_value(),
+                            &data_type,
+                        ))?
+                        .into(),
+                );
             }
-            reencoding_args.data_type = Some(data_type_to_metadata(&data_type));
+            reencoding_args.data_type = Some(data_type_to_metadata(&data_type).into());
         } else if let Some((data_type, fill_value)) = self.output_data_type(array_input) {
             // Use auto data type/fill value from filter, if defined
-            reencoding_args.data_type = Some(data_type_to_metadata(&data_type));
-            reencoding_args.fill_value = Some(data_type.metadata_fill_value(&fill_value)?);
+            reencoding_args.data_type = Some(data_type_to_metadata(&data_type).into());
+            reencoding_args.fill_value = Some(data_type.metadata_fill_value(&fill_value)?.into());
         }
 
         Ok(get_array_builder_reencode(

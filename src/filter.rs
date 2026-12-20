@@ -1,4 +1,5 @@
 mod array_subset_overlap;
+mod comma_separated;
 mod filter_arguments;
 mod filter_command;
 mod filter_common_arguments;
@@ -25,6 +26,7 @@ pub mod filters {
 }
 
 pub use array_subset_overlap::ArraySubsetOverlap;
+pub use comma_separated::CommaSeparated;
 pub use filter_arguments::FilterArguments;
 pub use filter_command::{FilterCommand, FilterCommandTraits};
 pub use filter_common_arguments::FilterCommonArguments;

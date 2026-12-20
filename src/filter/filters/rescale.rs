@@ -1,4 +1,3 @@
-use clap::Parser;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
 use zarrs::{
@@ -18,16 +17,16 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct RescaleArguments {
     /// Multiplier term.
-    #[arg(allow_hyphen_values(true))]
+    #[usage(allow_negative_numbers)]
     pub multiply: f64,
     /// Addition term.
-    #[arg(allow_hyphen_values(true))]
+    #[usage(allow_negative_numbers)]
     pub add: f64,
     /// Perform the addition before multiplication.
-    #[arg(long)]
+    #[usage(long)]
     #[serde(default)]
     pub add_first: bool,
 }

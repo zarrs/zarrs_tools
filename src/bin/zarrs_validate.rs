@@ -1,7 +1,6 @@
 use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 
-use clap::Parser;
 use indicatif::{ProgressBar, ProgressStyle};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use rayon_iter_concurrent_limit::iter_concurrent_limit;
@@ -19,8 +18,9 @@ use zarrs_tools::calculate_chunk_and_codec_concurrency;
 /// Equality of the arrays is determined by comparing the shape, data type, and data.
 ///
 /// Differences in encoding (e.g codecs, chunk key encoding) and attributes are ignored.
-#[derive(Parser, Debug)]
-#[command(author, version=zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS)]
+#[derive(usage_rs::Cli, Debug)]
+#[usage(bin = "zarrs_validate")]
+#[usage(author = env!("CARGO_PKG_AUTHORS"), version = zarrs_tools::ZARRS_TOOLS_VERSION_WITH_ZARRS, unknown_flags = "error")]
 struct Args {
     /// The path to the first zarr array.
     first: String,
@@ -29,13 +29,13 @@ struct Args {
     second: String,
 
     /// Number of concurrent chunks to compare.
-    #[arg(long)]
+    #[usage(long)]
     concurrent_chunks: Option<usize>,
 
     /// Enable direct I/O for filesystem operations.
     ///
     /// If set, filesystem operations will use direct I/O bypassing the page cache.
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     direct_io: bool,
 }
 

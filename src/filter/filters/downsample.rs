@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use clap::Parser;
 use num_traits::{AsPrimitive, FromPrimitive};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::{Deserialize, Serialize};
@@ -21,14 +20,14 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct DownsampleArguments {
     /// Downsample stride, comma delimited.
-    #[arg(required = true, value_delimiter = ',')]
+    #[usage(required, delimiter = ',')]
     pub stride: Vec<u64>,
     #[serde(default)]
     /// Perform majority filtering (mode downsampling).
-    #[arg(long, default_value_t = false)]
+    #[usage(long)]
     pub discrete: bool,
 }
 

@@ -16,6 +16,9 @@ cargo binstall zarrs_tools
 cargo install --features=binary2zarr zarrs_tools
 ```
 
+## Usage
+See the [`zarrs_binary2zarr` CLI reference](cli/zarrs_binary2zarr.md), or run `zarrs_binary2zarr --help`.
+
 ## Example
 `chameleon_1024x1024x1080.uint16` is an uncompressed binary 3D image split into multiple files with
  - (depth, height, width) = `(1080, 1024, 1024)`

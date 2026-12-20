@@ -1,6 +1,5 @@
 use std::ops::AddAssign;
 
-use clap::{Parser, ValueEnum};
 use ndarray::ArrayD;
 use num_traits::Float;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -23,18 +22,17 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Copy, ValueEnum, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, usage_rs::ValueEnum, Serialize, Deserialize, Default)]
 pub enum GradientMagnitudeOperator {
     #[default]
     Sobel,
     CentralDifference,
 }
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize, Default)]
 pub struct GradientMagnitudeArguments {
     /// Gradient magnitude operator (kernel).
-    #[arg(long)]
-    #[clap(value_enum, default_value_t=GradientMagnitudeOperator::Sobel)]
+    #[usage(long, value_enum, default = "sobel")]
     pub operator: GradientMagnitudeOperator,
 }
 
@@ -250,7 +248,7 @@ mod tests {
         let array_subset = array.subset_all();
         array.store_array_subset(
             &array_subset,
-            &(0..array_subset.num_elements_usize())
+            (0..array_subset.num_elements_usize())
                 .map(|u| ((u / array.shape()[1] as usize) + u % array.shape()[1] as usize) as f32)
                 .collect::<Vec<f32>>(),
         )?;
@@ -270,11 +268,12 @@ mod tests {
         let elements: ndarray::ArrayD<f32> = array_output.retrieve_array_subset(&array_subset)?;
         println!("{elements:?}");
 
+        use std::f32::consts::{FRAC_1_SQRT_2, SQRT_2};
         let elements_ref: ndarray::ArrayD<f32> = ndarray::array![
-            [0.70710677, 1.118034, 1.118034, 0.70710677],
-            [1.118034, 1.4142135, 1.4142135, 1.118034],
-            [1.118034, 1.4142135, 1.4142135, 1.118034],
-            [0.70710677, 1.118034, 1.118034, 0.70710677]
+            [FRAC_1_SQRT_2, 1.118034, 1.118034, FRAC_1_SQRT_2],
+            [1.118034, SQRT_2, SQRT_2, 1.118034],
+            [1.118034, SQRT_2, SQRT_2, 1.118034],
+            [FRAC_1_SQRT_2, 1.118034, 1.118034, FRAC_1_SQRT_2]
         ]
         .into_dyn();
 

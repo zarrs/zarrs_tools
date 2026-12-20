@@ -20,6 +20,7 @@ Some tools additionally support input of a [V3 compatible subset](https://docs.r
 - [`zarrs_binary2zarr`](https://github.com/zarrs/zarrs_tools/blob/main/docs/zarrs_binary2zarr.md) (feature `binary2zarr`): create an array from piped binary data.
 
 See [docs/](https://github.com/zarrs/zarrs_tools/blob/main/docs/) for tool documentation.
+The CLI reference for each tool in [docs/cli/](https://github.com/zarrs/zarrs_tools/blob/main/docs/cli/) is generated from its argument definitions with [`usage`](https://usage.jdx.dev).
 
 ## `zarrs` Benchmarking
 - `zarrs_reencode`: suitable for round trip benchmarking.

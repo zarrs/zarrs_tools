@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{convert::Infallible, path::PathBuf, str::FromStr};
 
 #[derive(Debug, Clone)]
 pub enum PathOrIdentifier {
@@ -11,6 +11,15 @@ pub fn parse_path_or_identifier(path_or_id: &str) -> std::io::Result<PathOrIdent
         Ok(PathOrIdentifier::Identifier(path_or_id.to_string()))
     } else {
         Ok(PathOrIdentifier::Path(PathBuf::from(&path_or_id)))
+    }
+}
+
+impl FromStr for PathOrIdentifier {
+    type Err = Infallible;
+
+    fn from_str(path_or_id: &str) -> Result<Self, Self::Err> {
+        Ok(parse_path_or_identifier(path_or_id)
+            .expect("parsing a path or identifier is infallible"))
     }
 }
 

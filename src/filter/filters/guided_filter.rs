@@ -1,4 +1,3 @@
-use clap::Parser;
 use rayon::iter::{
     IndexedParallelIterator, IntoParallelIterator, IntoParallelRefMutIterator, ParallelIterator,
 };
@@ -21,13 +20,11 @@ use crate::{
     UnsupportedDataTypeError,
 };
 
-#[derive(Debug, Clone, Parser, Serialize, Deserialize)]
+#[derive(Debug, Clone, usage_rs::Args, Serialize, Deserialize)]
 pub struct GuidedFilterArguments {
     /// Guided filter "epsilon".
-    #[arg(required = true)]
     epsilon: f32,
     /// Guided filter "radius".
-    #[arg(required = true)]
     radius: u8,
 }
 
@@ -277,7 +274,7 @@ mod tests {
         let array_subset = array.subset_all();
         array.store_array_subset(
             &array_subset,
-            &(0..array_subset.num_elements_usize())
+            (0..array_subset.num_elements_usize())
                 .map(|u| ((u / array.shape()[1] as usize) + u % array.shape()[1] as usize) as f32)
                 .collect::<Vec<f32>>(),
         )?;
