@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a `__usage_spec__` endpoint to each binary, which prints its [usage](https://usage.jdx.dev) spec
 
 ### Changed
+- **Breaking**: Bump MSRV to 1.95
 - Switch CLI argument parsing from `clap` to `usage-rs`
 - Bump `zarrs` to 0.23.15
 - Bump `itertools` to 0.16.0
