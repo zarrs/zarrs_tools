@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Switch CLI argument parsing from `clap` to `usage-rs`
 - Bump `zarrs` to 0.23.15
 - Bump `itertools` to 0.16.0
+- Bump `ome_zarr_metadata` to 0.3.1
 
 ### Fixed
 - Make discrete (mode) downsampling in `zarrs_filter downsample` and `zarrs_ome` deterministic: ties choose the smallest value
