@@ -39,7 +39,7 @@ ndarray = { version = "0.17", features = ["approx", "rayon"] }
 num-traits = "0.2.18"
 # object_store = { version = "0.11.0", optional = true, features = ["http"] } # , "aws"
 ome_zarr_metadata = { version = "0.3.1", optional = true }
-opendal = { version = "0.55.0", default-features = false, features = ["services-fs", "services-http"] } # , "services-s3"
+opendal = { version = "0.60.0", default-features = false, features = ["auto-register-services", "executors-tokio", "http-transport-reqwest", "services-fs", "services-http"] } # , "services-s3"
 rayon = "1.10.0"
 rayon_iter_concurrent_limit = "0.3.0"
 serde = { version = "1.0.197", features = ["derive"] }
@@ -51,7 +51,7 @@ tokio = { version = "1.34.0", features = ["macros", "rt-multi-thread"] }
 unsafe_cell_slice = "0.2.1"
 usage-rs = "7.7"
 zarrs = { version = "0.23.15" }
-zarrs_opendal = { version = "0.10.0" }
+zarrs_opendal = { version = "0.15.0" }
 
 [[bin]]
 name = "zarrs_benchmark_read_sync"

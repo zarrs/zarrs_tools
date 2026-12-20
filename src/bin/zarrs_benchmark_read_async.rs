@@ -51,7 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let storage: AsyncReadableStorage = if args.path.starts_with("http") {
         // opendal
         let builder = opendal::services::Http::default().endpoint(&args.path);
-        let operator = opendal::Operator::new(builder)?.finish();
+        let operator = opendal::Operator::new(builder)?;
         Arc::new(zarrs_opendal::AsyncOpendalStore::new(operator))
 
         // object_store
@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         // opendal
         let builder = opendal::services::Fs::default().root(&args.path);
-        let operator = opendal::Operator::new(builder)?.finish();
+        let operator = opendal::Operator::new(builder)?;
         Arc::new(zarrs_opendal::AsyncOpendalStore::new(operator))
 
         // object_store

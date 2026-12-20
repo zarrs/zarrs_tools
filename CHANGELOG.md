@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bump `ome_zarr_metadata` to 0.3.1
 - Bump `rayon_iter_concurrent_limit` to 0.3.0
 - Bump `sysinfo` to 0.40.5
+- Bump `opendal` to 0.60.0 and `zarrs_opendal` to 0.15.0
 
 ### Fixed
 - Make discrete (mode) downsampling in `zarrs_filter downsample` and `zarrs_ome` deterministic: ties choose the smallest value
