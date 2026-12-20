@@ -38,7 +38,7 @@ mimalloc = "0.1.48"
 ndarray = { version = "0.17", features = ["approx", "rayon"] }
 num-traits = "0.2.18"
 # object_store = { version = "0.11.0", optional = true, features = ["http"] } # , "aws"
-ome_zarr_metadata = { version = "0.2.3", optional = true }
+ome_zarr_metadata = { version = "0.3.1", optional = true }
 opendal = { version = "0.55.0", default-features = false, features = ["services-fs", "services-http"] } # , "services-s3"
 rayon = "1.10.0"
 rayon_iter_concurrent_limit = "0.2.0"
