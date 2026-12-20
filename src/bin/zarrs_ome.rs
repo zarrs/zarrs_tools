@@ -205,7 +205,7 @@ fn apply_chunk_discrete<T>(
     progress: &Progress,
 ) -> Result<(), FilterError>
 where
-    T: Element + ElementOwned + Copy + Send + Sync + Eq + PartialEq + Hash + AsPrimitive<T>,
+    T: Element + ElementOwned + Copy + Send + Sync + Ord + Hash + AsPrimitive<T>,
 {
     let output_subset = array_output.chunk_subset_bounded(chunk_indices).unwrap();
     let downsample_input_subset =
