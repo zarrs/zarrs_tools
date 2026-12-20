@@ -43,7 +43,8 @@ use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 pub fn calculate_chunk_limit(memory_per_chunk: usize) -> Result<usize, FilterError> {
     let system = System::new_with_specifics(
         RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram()),
-    );
+    )
+    .map_err(|err| FilterError::Other(err.to_string()))?;
     let available_memory = usize::try_from(system.available_memory()).unwrap();
     let available_memory_target = available_memory * 8 / 10; // 80%
     let chunk_limit = available_memory_target / memory_per_chunk;
