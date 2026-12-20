@@ -57,7 +57,7 @@ impl AsyncToSyncBlockOn for TokioBlockOn {
 fn get_storage(path: &str, direct_io: bool) -> anyhow::Result<ReadableListableStorage> {
     if path.starts_with("http://") || path.starts_with("https://") {
         let builder = opendal::services::Http::default().endpoint(path);
-        let operator = opendal::Operator::new(builder)?.finish();
+        let operator = opendal::Operator::new(builder)?;
         let storage: AsyncReadableListableStorage = Arc::new(AsyncOpendalStore::new(operator));
         let block_on = TokioBlockOn(tokio::runtime::Runtime::new()?);
         Ok(Arc::new(AsyncToSyncStorageAdapter::new(storage, block_on)))
@@ -72,7 +72,7 @@ fn get_storage(path: &str, direct_io: bool) -> anyhow::Result<ReadableListableSt
     //         .root(path)
     //         .allow_anonymous()
     //         .bucket(&bucket);
-    //     let operator = opendal::Operator::new(builder)?.finish();
+    //     let operator = opendal::Operator::new(builder)?;
     //     Arc::new(AsyncOpendalStore::new(operator))
     } else {
         Ok(Arc::new(FilesystemStore::new_with_options(
