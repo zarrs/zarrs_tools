@@ -24,12 +24,12 @@ use zarrs::array::chunk_cache::{
 };
 use zarrs::{
     array::{
-        chunk_grid::RegularChunkGrid,
+        chunk_grid::RegularBoundedChunkGrid,
         codec::{BytesCodec, Crc32cCodec, ShardingCodec, ShardingIndexLocation},
         data_type, Array, ArrayBuilder, ArrayCodecTraits, ArrayError, ArrayIndicesTinyVec,
-        ArrayShardedExt, ArraySubset, ArrayToBytesCodecTraits, ChunkShape, Codec, CodecChain,
-        CodecMetadataOptions, CodecOptions, DataType, DimensionName, FillValue,
-        IncompatibleDimensionalityError, RecommendedConcurrency,
+        ArrayShardedExt, ArraySubset, ArrayToBytesCodecTraits, ChunkGridTraitsIterators,
+        ChunkShape, Codec, CodecChain, CodecMetadataOptions, CodecOptions, DataType, DimensionName,
+        FillValue, RecommendedConcurrency,
     },
     config::global_config,
     metadata::{v3::MetadataV3, FillValueMetadata},
@@ -814,7 +814,7 @@ pub fn do_reencode(
                     .iter()
                     .zip(write_shape)
                     .map(|(s, w)| s.div_ceil(w.get()))
-                    .sum::<u64>()
+                    .product::<u64>()
             })
             .sum::<u64>()
     } else {
@@ -842,24 +842,12 @@ pub fn do_reencode(
             .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
                 let chunk_subset = array_out.chunk_subset(&chunk_indices).unwrap();
                 if let Some(write_shape) = &write_shape {
-                    use zarrs::array::ChunkGridTraits;
-                    let write_grid =
-                        RegularChunkGrid::new(chunk_subset.shape().to_vec(), write_shape.clone())
-                            .map_err(|_| {
-                            IncompatibleDimensionalityError::new(
-                                write_shape.len(),
-                                chunk_subset.dimensionality(),
-                            )
-                        })?;
-                    // FIXME: Add ChunkGrid iteration in `zarrs`
-                    for chunk_write in
-                        ArraySubset::new_with_shape(write_grid.grid_shape().to_vec()).indices()
-                    {
-                        let chunk_subset_write = write_grid
-                            .subset(&chunk_write)
-                            .expect("matching dimensionality")
-                            .expect("determinate for regular chunk grid");
-                        let chunk_subset_write = chunk_subset_write.overlap(&chunk_subset)?;
+                    let write_grid = RegularBoundedChunkGrid::new(
+                        chunk_subset.shape().to_vec(),
+                        write_shape.clone(),
+                    )?;
+                    for write in write_grid.iter_chunk_subsets() {
+                        let chunk_subset_write = write.offset(chunk_subset.start())?;
                         let bytes = progress.read(|| retrieve_array_subset(&chunk_subset_write))?;
                         *bytes_decoded.lock().unwrap() += bytes.size();
                         progress.write(|| {
@@ -901,24 +889,12 @@ pub fn do_reencode(
         let convert_data = |chunk_indices: ArrayIndicesTinyVec| {
             let chunk_subset = array_out.chunk_subset(&chunk_indices).unwrap();
             if let Some(write_shape) = &write_shape {
-                use zarrs::array::ChunkGridTraits;
-                let write_grid =
-                    RegularChunkGrid::new(chunk_subset.shape().to_vec(), write_shape.clone())
-                        .map_err(|_| {
-                            IncompatibleDimensionalityError::new(
-                                write_shape.len(),
-                                chunk_subset.dimensionality(),
-                            )
-                        })?;
-                // FIXME: Add ChunkGrid iteration in `zarrs`
-                for chunk_write in
-                    ArraySubset::new_with_shape(write_grid.grid_shape().to_vec()).indices()
-                {
-                    let chunk_subset_write = write_grid
-                        .subset(&chunk_write)
-                        .expect("matching dimensionality")
-                        .expect("determinate for regular chunk grid");
-                    let chunk_subset_write = chunk_subset_write.overlap(&chunk_subset)?;
+                let write_grid = RegularBoundedChunkGrid::new(
+                    chunk_subset.shape().to_vec(),
+                    write_shape.clone(),
+                )?;
+                for write in write_grid.iter_chunk_subsets() {
+                    let chunk_subset_write = write.offset(chunk_subset.start())?;
                     convert_and_store_subset(
                         &array_in,
                         array_out,
@@ -1049,4 +1025,47 @@ pub fn calculate_chunk_and_codec_concurrency(
             .recommended_concurrency(chunk_shape, data_type)
             .unwrap(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zarrs::array::codec::ShardingCodecBuilder;
+    use zarrs::storage::{store::MemoryStore, ReadableStorage, ReadableWritableListableStorage};
+
+    #[test]
+    fn reencode_incremental_writes_across_shards() -> anyhow::Result<()> {
+        let store = Arc::new(MemoryStore::new());
+        let input = ArrayBuilder::new(vec![11, 15], vec![3, 5], data_type::uint16(), 0u16)
+            .build(store.clone(), "/")?;
+        let values: Vec<u16> = (1..=165).collect();
+        input.store_array_subset(&input.subset_all(), values.clone())?;
+        let input = Arc::new(input.with_storage(store as ReadableStorage));
+
+        for (dtype, fill) in [
+            (data_type::uint16(), FillValue::from(0u16)),
+            (data_type::uint32(), FillValue::from(0u32)),
+        ] {
+            let sharding = ShardingCodecBuilder::new(vec![NonZeroU64::new(2).unwrap(); 2], &dtype);
+            let store: ReadableWritableListableStorage = Arc::new(MemoryStore::new());
+            let output = ArrayBuilder::new(vec![11, 15], vec![6, 8], dtype, fill)
+                .array_to_bytes_codec(sharding.build_arc())
+                .build(store, "/")?;
+            // Two rows of four writes per shard. The second row must stop at the shard boundary.
+            let writes = [4, 2].map(|n| NonZeroU64::new(n).unwrap()).to_vec();
+            let progress = ProgressCallback::new(&|stats| assert_eq!(stats.num_steps, 32));
+            do_reencode(
+                input.clone(),
+                &output,
+                true,
+                None,
+                &progress,
+                CacheSize::None,
+                Some(writes),
+            )?;
+            let (actual, _) = type_dispatch::retrieve_as::<u16, _>(&output, &output.subset_all())?;
+            assert_eq!(actual, values);
+        }
+        Ok(())
+    }
 }
