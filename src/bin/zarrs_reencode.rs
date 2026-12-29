@@ -1,4 +1,5 @@
 use std::num::NonZeroU64;
+use std::path::Path;
 use std::sync::Arc;
 
 use indicatif::{ProgressBar, ProgressStyle};
@@ -21,6 +22,8 @@ use zarrs::storage::{
 
 #[cfg(feature = "async")]
 use zarrs_opendal::AsyncOpendalStore;
+
+mod paths;
 
 /// Reencode a Zarr array.
 #[derive(usage_rs::Cli, Debug)]
@@ -135,8 +138,12 @@ impl AsyncToSyncBlockOn for TokioBlockOn {
     }
 }
 
+fn is_http(path: &str) -> bool {
+    path.starts_with("http://") || path.starts_with("https://")
+}
+
 fn get_storage(path: &str, direct_io: bool) -> anyhow::Result<ReadableListableStorage> {
-    if path.starts_with("http://") || path.starts_with("https://") {
+    if is_http(path) {
         #[cfg(feature = "async")]
         {
             let builder = opendal::services::Http::default().endpoint(path);
@@ -172,6 +179,10 @@ fn get_storage(path: &str, direct_io: bool) -> anyhow::Result<ReadableListableSt
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+
+    if !is_http(&args.path_in) {
+        paths::check([(Path::new(&args.path_in), Path::new(&args.path_out))])?;
+    }
 
     zarrs::config::global_config_mut().set_validate_checksums(!args.ignore_checksums);
 

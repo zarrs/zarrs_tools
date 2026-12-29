@@ -23,6 +23,8 @@ use zarrs_tools::{
     ZarrReencodingArgs,
 };
 
+mod paths;
+
 #[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
@@ -254,6 +256,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         output_paths,
         exists,
     } = get_input_output_paths(&filter_commands, tmp_dir.path())?;
+
+    paths::check(
+        std::iter::zip(&input_paths, &output_paths)
+            .map(|(input, output)| (input.path(), output.path())),
+    )?;
 
     // Handle an existing output
     match cli.exists {
