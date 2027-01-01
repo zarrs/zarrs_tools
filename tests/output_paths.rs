@@ -108,17 +108,90 @@ fn resolve_parent_components_in_a_new_output_path() -> anyhow::Result<()> {
 
 #[cfg(feature = "ome")]
 #[test]
-fn protect_an_existing_pyramid_level() -> anyhow::Result<()> {
+fn refuse_an_ome_input_inside_the_output_group() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    create_input(&dir.path().join("group/0"))?;
+    for input in ["group/0", "group/9", "group/source"] {
+        create_input(&dir.path().join(input))?;
+        for mode in ["erase", "overwrite", "exit"] {
+            let result = Command::new(env!("CARGO_BIN_EXE_zarrs_ome"))
+                .current_dir(dir.path())
+                .args(["--exists", mode, "--max-levels", "1", input, "group"])
+                .output()?;
+            assert!(!result.status.success());
+            assert!(String::from_utf8_lossy(&result.stdout).contains("overlaps input"));
+            assert_eq!(read_values(&dir.path().join(input))?, VALUES);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "ome")]
+fn sorted_entries(path: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut entries = fs::read_dir(path)?
+        .map(|entry| Ok(entry?.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    entries.sort();
+    Ok(entries)
+}
+
+#[cfg(feature = "ome")]
+#[test]
+fn replace_the_whole_ome_output() -> anyhow::Result<()> {
     for mode in ["erase", "overwrite"] {
+        let dir = tempfile::tempdir()?;
+        create_input(&dir.path().join("input"))?;
+        let group = dir.path().join("group");
+        let ome = |max_levels: &str| {
+            Command::new(env!("CARGO_BIN_EXE_zarrs_ome"))
+                .current_dir(dir.path())
+                .args(["--exists", mode, "--max-levels", max_levels])
+                .args(["input", "group"])
+                .output()
+        };
+        assert!(ome("2")?.status.success());
+        assert_eq!(sorted_entries(&group)?, ["0", "1", "2", "zarr.json"]);
+
+        // Add unrelated data, and remove metadata as if a run had failed
+        create_input(&group.join("s0"))?;
+        fs::create_dir(group.join("labels"))?;
+        fs::write(group.join("labels/notes.txt"), "")?;
+        fs::write(group.join("notes.txt"), "")?;
+        fs::remove_file(group.join("zarr.json"))?;
+        fs::remove_file(group.join("2/zarr.json"))?;
+
+        assert!(ome("1")?.status.success());
+        assert_eq!(sorted_entries(&group)?, ["0", "1", "zarr.json"]);
+        assert_eq!(read_values(&group.join("0"))?, VALUES);
+    }
+    Ok(())
+}
+
+#[cfg(all(unix, feature = "ome"))]
+#[test]
+fn replace_an_ome_output_behind_a_symlink() -> anyhow::Result<()> {
+    use std::os::unix::fs::symlink;
+
+    for mode in ["erase", "overwrite"] {
+        let dir = tempfile::tempdir()?;
+        create_input(&dir.path().join("input"))?;
+        let target = dir.path().join("target");
+        fs::create_dir(&target)?;
+        fs::write(target.join("notes.txt"), "")?;
+        fs::create_dir(dir.path().join("kept"))?;
+        fs::write(dir.path().join("kept/notes.txt"), "")?;
+        symlink("../kept", target.join("link"))?;
+        symlink("target", dir.path().join("group"))?;
+
         let result = Command::new(env!("CARGO_BIN_EXE_zarrs_ome"))
             .current_dir(dir.path())
-            .args(["--exists", mode, "group/0", "group"])
+            .args(["--exists", mode, "--max-levels", "1", "input", "group"])
             .output()?;
-        assert!(!result.status.success());
-        assert!(String::from_utf8_lossy(&result.stdout).contains("overlaps input"));
-        assert!(dir.path().join("group/0/c/0").exists());
+        assert!(result.status.success());
+        assert!(dir.path().join("group").is_symlink());
+        assert_eq!(sorted_entries(&target)?, ["0", "1", "zarr.json"]);
+        assert_eq!(read_values(&target.join("0"))?, VALUES);
+        // A symlink in the output is deleted without following it
+        assert!(dir.path().join("kept/notes.txt").exists());
     }
     Ok(())
 }

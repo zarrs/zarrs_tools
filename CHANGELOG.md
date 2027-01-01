@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Breaking**: `zarrs_ome --exists overwrite` now deletes the whole output, including non-Zarr files, and is the same as `erase`
+  - An input inside the output group is refused
+
 ### Fixed
 - Fix `zarrs_{reencode,filter,ome}` erasing their own input if it overlaps an output: overlapping paths are now refused
 - Fix `zarrs_filter` failing if a filter chain reuses an intermediate path with a different encoding

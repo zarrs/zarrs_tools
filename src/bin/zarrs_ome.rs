@@ -22,7 +22,6 @@ use zarrs::{
     },
     filesystem::{FilesystemStore, FilesystemStoreOptions},
     group::{Group, GroupMetadata, GroupMetadataV3},
-    storage::{StorePrefix, WritableStorageTraits},
 };
 use zarrs_tools::{
     filter::{
@@ -39,9 +38,7 @@ mod paths;
 enum OutputExists {
     /// Erase the output
     Erase,
-    /// Overwrite existing files.
-    /// Useful if the output includes additional non-zarr files to be preserved.
-    /// May fail if changing the encoding.
+    /// Erase the output (same as `erase`)
     Overwrite,
     /// Exit if the output already exists
     Exit,
@@ -169,6 +166,27 @@ fn bar_style_finish() -> ProgressStyle {
         .unwrap_or(ProgressStyle::default_bar())
 }
 
+/// Delete everything in a directory, if it exists.
+/// The directory itself is kept because `path` may be a symlink to it.
+fn erase_contents(path: &Path) -> std::io::Result<()> {
+    let entries = match std::fs::read_dir(path) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        entries => entries?,
+    };
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            std::fs::remove_dir_all(path)?;
+        } else {
+            // Windows needs `remove_dir` for a symlink to a directory
+            std::fs::remove_file(&path)
+                .or_else(|err| std::fs::remove_dir(&path).map_err(|_| err))?;
+        }
+    }
+    Ok(())
+}
+
 fn count_dir(src: impl AsRef<Path>) -> std::io::Result<usize> {
     let mut count = 0;
     for entry in std::fs::read_dir(src)? {
@@ -294,16 +312,7 @@ fn run() -> Result<(), anyhow::Error> {
     // Parse command line arguments
     let cli = Cli::parse();
 
-    if matches!(cli.exists, OutputExists::Overwrite) {
-        // Overwrite preserves unrelated files in the group, including a source
-        // array alongside the pyramid levels.
-        for level in 0..=cli.max_levels {
-            let output = cli.output.join(level.to_string());
-            paths::check([(cli.input.as_path(), output.as_path())])?;
-        }
-    } else {
-        paths::check([(cli.input.as_path(), cli.output.as_path())])?;
-    }
+    paths::check([(cli.input.as_path(), cli.output.as_path())])?;
 
     println!("Input {:?}", cli.input);
 
@@ -352,10 +361,7 @@ fn run() -> Result<(), anyhow::Error> {
                 Err(FilterError::Other("Output exists, exiting".to_string()))?;
             }
         }
-        OutputExists::Erase => {
-            store.erase_prefix(&StorePrefix::root()).unwrap();
-        }
-        OutputExists::Overwrite => {}
+        OutputExists::Erase | OutputExists::Overwrite => erase_contents(&cli.output)?,
     }
 
     {
