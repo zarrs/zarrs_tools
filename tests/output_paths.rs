@@ -15,6 +15,15 @@ fn create_input(path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "filter")]
+fn run_filters(dir: &Path, filters: &str) -> anyhow::Result<std::process::Output> {
+    fs::write(dir.join("run.json"), filters)?;
+    Ok(Command::new(env!("CARGO_BIN_EXE_zarrs_filter"))
+        .current_dir(dir)
+        .arg("run.json")
+        .output()?)
+}
+
 /// Missing chunks are read as zeros, so compare with [`VALUES`] to check that no data was lost.
 fn read_values(path: &Path) -> anyhow::Result<Vec<u8>> {
     let array = Array::open(Arc::new(FilesystemStore::new(path)?), "/")?;
@@ -119,19 +128,69 @@ fn protect_an_existing_pyramid_level() -> anyhow::Result<()> {
 fn check_later_filter_outputs_before_starting_the_chain() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     create_input(&dir.path().join("source"))?;
-    fs::write(
-        dir.path().join("run.json"),
+    let result = run_filters(
+        dir.path(),
         r#"[
             {"filter": "reencode", "input": "source", "output": "intermediate"},
             {"filter": "reencode", "output": "source"}
         ]"#,
     )?;
-    let result = Command::new(env!("CARGO_BIN_EXE_zarrs_filter"))
-        .current_dir(dir.path())
-        .arg("run.json")
-        .output()?;
     assert!(!result.status.success());
     assert!(!dir.path().join("intermediate").exists());
     assert!(dir.path().join("source/c/0").exists());
+    Ok(())
+}
+
+#[cfg(feature = "filter")]
+#[test]
+fn reuse_an_intermediate_path_in_a_chain() -> anyhow::Result<()> {
+    // With a shape of 3, the last shard is only partly inside the array
+    for shard_shape in [3, 4] {
+        for intermediate in ["$a", "a"] {
+            let dir = tempfile::tempdir()?;
+            create_input(&dir.path().join("source"))?;
+            let result = run_filters(
+                dir.path(),
+                &format!(
+                    r#"[
+                        {{"filter": "reencode", "input": "source", "output": "{intermediate}"}},
+                        {{"filter": "reencode", "output": "$b"}},
+                        {{"filter": "reencode", "output": "{intermediate}",
+                          "shard_shape": [{shard_shape}], "chunk_shape": [1]}},
+                        {{"filter": "reencode", "output": "final"}}
+                    ]"#
+                ),
+            )?;
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stdout)
+            );
+            let output = dir.path().join("final");
+            assert_eq!(read_values(&output)?, VALUES);
+            // The final output inherits the encoding of the second intermediate
+            let array = Array::open(Arc::new(FilesystemStore::new(output)?), "/")?;
+            assert_eq!(array.chunk_shape(&[0])?[0].get(), shard_shape);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "filter")]
+#[test]
+fn refuse_a_filter_that_writes_to_its_own_input() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    create_input(&dir.path().join("source"))?;
+    let result = run_filters(
+        dir.path(),
+        r#"[
+            {"filter": "reencode", "input": "source", "output": "$a"},
+            {"filter": "reencode", "input": "$a", "output": "$a"},
+            {"filter": "reencode", "output": "final"}
+        ]"#,
+    )?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("overlaps input"));
+    assert!(!dir.path().join("final").exists());
     Ok(())
 }

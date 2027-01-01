@@ -262,6 +262,17 @@ fn run() -> Result<(), Box<dyn Error>> {
             .map(|(input, output)| (input.path(), output.path())),
     )?;
 
+    // Find the outputs that replace the output of an earlier filter
+    let resolved_outputs: Vec<PathBuf> = output_paths
+        .iter()
+        .map(|output| paths::resolve(output.path()))
+        .try_collect()?;
+    let replaces_earlier_output = resolved_outputs
+        .iter()
+        .enumerate()
+        .map(|(i, output)| resolved_outputs[..i].contains(output))
+        .collect_vec();
+
     // Handle an existing output
     match cli.exists {
         OutputExists::Exit => {
@@ -347,9 +358,14 @@ fn run() -> Result<(), Box<dyn Error>> {
         .try_for_each(|(_, _, _, array_output, _)| array_output.erase_metadata())?;
 
     // Run the filters
-    std::iter::zip(filter_input_output, bars).try_for_each(
-        |((_name, filter, array_input, mut array_output, output_path), bar)| {
+    itertools::izip!(filter_input_output, bars, replaces_earlier_output).try_for_each(
+        |((_name, filter, array_input, mut array_output, output_path), bar, replace)| {
             bar.reset();
+
+            // The chunks of the earlier output may have a different encoding
+            if replace {
+                array_output.storage().erase_prefix(&StorePrefix::root())?;
+            }
 
             let progress_callback = |stats: ProgressStats| progress_callback(stats, &bar);
             let progress_callback = ProgressCallback::new(&progress_callback);
