@@ -290,13 +290,13 @@ fn run() -> Result<(), anyhow::Error> {
     // Parse command line arguments
     let cli = Cli::parse();
 
-    paths::check([(cli.input.as_path(), cli.output.as_path())])?;
+    let input = paths::check([(cli.input.as_path(), cli.output.as_path())])?.remove(0);
 
     println!("Input {:?}", cli.input);
 
     let start = std::time::Instant::now();
 
-    let store_in = create_filesystem_store(&cli.input, cli.direct_io)?;
+    let store_in = create_filesystem_store(&input, cli.direct_io)?;
     let array_in = Array::open(store_in.into(), "/")?;
 
     let multi_progress = MultiProgress::new();
@@ -353,9 +353,9 @@ fn run() -> Result<(), anyhow::Error> {
             (cli.reencoding.change_type(), array_in.metadata())
         {
             // Copy full res input to output if it is Zarr V3 and does not need any changes
-            let dir_count = count_dir(&cli.input)?;
+            let dir_count = count_dir(&input)?;
             let progress = Progress::new(dir_count, &progress_callback);
-            copy_dir(&cli.input, &output_0_path, &progress)?;
+            copy_dir(&input, &output_0_path, &progress)?;
         } else {
             // Reencode the input
             let reencode = zarrs_tools::filter::filters::reencode::Reencode::new(cli.chunk_limit);

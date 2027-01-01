@@ -74,9 +74,41 @@ fn refuse_overlapping_paths_before_erasing_chunks() -> anyhow::Result<()> {
             .output()?;
         assert!(!result.status.success());
         assert!(dir.path().join("links/source").is_symlink());
+        // The output holds the second symlink of a chain
+        std::os::unix::fs::symlink("links/source", dir.path().join("chain"))?;
+        let result = Command::new(env!("CARGO_BIN_EXE_zarrs_reencode"))
+            .current_dir(dir.path())
+            .args(["chain", "links"])
+            .output()?;
+        assert!(!result.status.success());
+        assert!(dir.path().join("links/source").is_symlink());
     }
     assert!(reencode("group/array-2")?.status.success());
     assert_eq!(read_values(&dir.path().join("group/array-2"))?, VALUES);
+    Ok(())
+}
+
+/// Inputs that pass through the existing directory `out`, but are outside it.
+const INPUTS_THROUGH_OUTPUT: [&str; 2] = ["out/../in", "out/sub/../../in"];
+
+#[test]
+fn reencode_an_input_path_through_the_output() -> anyhow::Result<()> {
+    for input in INPUTS_THROUGH_OUTPUT {
+        let dir = tempfile::tempdir()?;
+        create_input(&dir.path().join("in"))?;
+        fs::create_dir_all(dir.path().join("out/sub"))?;
+        let result = Command::new(env!("CARGO_BIN_EXE_zarrs_reencode"))
+            .current_dir(dir.path())
+            .args([input, "out"])
+            .output()?;
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(String::from_utf8_lossy(&result.stdout).contains(input));
+        assert_eq!(read_values(&dir.path().join("out"))?, VALUES);
+    }
     Ok(())
 }
 
@@ -129,6 +161,66 @@ fn filter_to_an_output_behind_a_symlink() -> anyhow::Result<()> {
     assert!(dir.path().join("out").is_symlink());
     assert_eq!(sorted_entries(&target)?, ["c", "zarr.json"]);
     assert_eq!(read_values(&target)?, VALUES);
+    Ok(())
+}
+
+#[cfg(feature = "filter")]
+#[test]
+fn filter_an_input_path_through_the_output() -> anyhow::Result<()> {
+    for path in INPUTS_THROUGH_OUTPUT {
+        for filters in [
+            format!(r#"[{{"filter": "reencode", "input": "{path}", "output": "out"}}]"#),
+            // An earlier filter generates the input
+            format!(
+                r#"[
+                    {{"filter": "reencode", "input": "source", "output": "in"}},
+                    {{"filter": "reencode", "input": "{path}", "output": "out"}}
+                ]"#
+            ),
+            format!(
+                r#"[
+                    {{"filter": "reencode", "input": "source", "output": "{path}"}},
+                    {{"filter": "reencode", "input": "in", "output": "out"}}
+                ]"#
+            ),
+        ] {
+            let dir = tempfile::tempdir()?;
+            create_input(&dir.path().join("source"))?;
+            create_input(&dir.path().join("in"))?;
+            fs::create_dir_all(dir.path().join("out/sub"))?;
+            let result = run_filters(dir.path(), &filters)?;
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stdout)
+            );
+            assert_eq!(read_values(&dir.path().join("in"))?, VALUES);
+            assert_eq!(read_values(&dir.path().join("out"))?, VALUES);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "ome")]
+#[test]
+fn ome_input_path_through_the_output() -> anyhow::Result<()> {
+    for input in INPUTS_THROUGH_OUTPUT {
+        // The input is copied unless its encoding changes
+        for encoding in [&[][..], &["--shard-shape", "4", "--chunk-shape", "2"]] {
+            let dir = tempfile::tempdir()?;
+            create_input(&dir.path().join("in"))?;
+            fs::create_dir_all(dir.path().join("out/sub"))?;
+            let result = Command::new(env!("CARGO_BIN_EXE_zarrs_ome"))
+                .current_dir(dir.path())
+                .args(encoding)
+                .args(["--max-levels", "1", input, "out"])
+                .output()?;
+            let stdout = String::from_utf8_lossy(&result.stdout);
+            assert!(result.status.success(), "{stdout}");
+            assert!(stdout.contains(input));
+            assert_eq!(read_values(&dir.path().join("out/0"))?, VALUES);
+        }
+    }
     Ok(())
 }
 

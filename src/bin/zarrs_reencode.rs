@@ -179,13 +179,19 @@ fn get_storage(path: &str, direct_io: bool) -> anyhow::Result<ReadableListableSt
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
 
-    if !is_http(&args.path_in) {
-        paths::check([(Path::new(&args.path_in), Path::new(&args.path_out))])?;
-    }
+    let path_in = if is_http(&args.path_in) {
+        args.path_in.clone()
+    } else {
+        paths::check([(Path::new(&args.path_in), Path::new(&args.path_out))])?
+            .remove(0)
+            .into_os_string()
+            .into_string()
+            .map_err(|path| anyhow::anyhow!("input path {path:?} is not valid UTF-8"))?
+    };
 
     zarrs::config::global_config_mut().set_validate_checksums(!args.ignore_checksums);
 
-    let storage_in = get_storage(&args.path_in, args.direct_io)?;
+    let storage_in = get_storage(&path_in, args.direct_io)?;
     let array_in = Arc::new(zarrs::array::Array::open(storage_in.clone().readable(), "/").unwrap());
     if args.verbose {
         println!(

@@ -258,7 +258,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         exists,
     } = get_input_output_paths(&filter_commands, tmp_dir.path())?;
 
-    paths::check(
+    let resolved_inputs = paths::check(
         std::iter::zip(&input_paths, &output_paths)
             .map(|(input, output)| (input.path(), output.path())),
     )?;
@@ -266,7 +266,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     // Find the outputs that replace the output of an earlier filter
     let resolved_outputs: Vec<PathBuf> = output_paths
         .iter()
-        .map(|output| paths::resolve(output.path()))
+        .map(|output| paths::resolve(output.path()).map(|output| output.path))
         .try_collect()?;
     let replaces_earlier_output = resolved_outputs
         .iter()
@@ -297,15 +297,16 @@ fn run() -> Result<(), Box<dyn Error>> {
         &bars,
         &filters,
         &input_paths,
+        &resolved_inputs,
         &output_paths,
         &exists
     )
     .enumerate()
     .map(
-        |(i, (filter_command, bar, filter, input, output, exists))| {
+        |(i, (filter_command, bar, filter, input, resolved_input, output, exists))| {
             let (array_input, array_output) = get_array_input_output(
                 filter,
-                input.path(),
+                resolved_input,
                 output.path(),
                 filter_command.common_args().reencode(),
                 direct_io,
