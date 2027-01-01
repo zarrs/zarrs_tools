@@ -12,7 +12,7 @@ use zarrs::{
     array::{Array, ArrayBuilder, ArrayCreateError},
     filesystem::{FilesystemStore, FilesystemStoreOptions},
     plugin::ZarrVersion,
-    storage::{StorageError, StorePrefix, WritableStorageTraits},
+    storage::StorageError,
 };
 use zarrs_tools::{
     filter::{
@@ -92,16 +92,16 @@ fn load_array<P: Into<PathBuf>>(
 }
 
 /// Removes array if it exists
-fn create_array<P: Into<PathBuf>>(
-    path: P,
+fn create_array(
+    path: &Path,
     builder: &ArrayBuilder,
     direct_io: bool,
 ) -> Result<Array<FilesystemStore>, ArrayCreateError> {
     let mut options = FilesystemStoreOptions::default();
     options.direct_io(direct_io);
-    let store = FilesystemStore::new_with_options(path.into(), options)
+    let store = FilesystemStore::new_with_options(path, options)
         .map_err(|err| ArrayCreateError::StorageError(StorageError::Other(err.to_string())))?;
-    store.erase_prefix(&StorePrefix::root()).unwrap();
+    paths::erase_contents(path).map_err(|err| ArrayCreateError::StorageError(err.into()))?;
     builder.build(store.into(), "/")
 }
 
@@ -364,7 +364,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
             // The chunks of the earlier output may have a different encoding
             if replace {
-                array_output.storage().erase_prefix(&StorePrefix::root())?;
+                paths::erase_contents(output_path)?;
             }
 
             let progress_callback = |stats: ProgressStats| progress_callback(stats, &bar);

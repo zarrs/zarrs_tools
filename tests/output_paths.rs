@@ -80,6 +80,58 @@ fn refuse_overlapping_paths_before_erasing_chunks() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn reencode_to_an_output_behind_a_symlink() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    create_input(&dir.path().join("in"))?;
+    let target = dir.path().join("target");
+    create_input(&target.join("old"))?;
+    std::os::unix::fs::symlink("target", dir.path().join("out"))?;
+    let result = Command::new(env!("CARGO_BIN_EXE_zarrs_reencode"))
+        .current_dir(dir.path())
+        .args(["in", "out"])
+        .output()?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(dir.path().join("out").is_symlink());
+    assert_eq!(sorted_entries(&target)?, ["c", "zarr.json"]);
+    assert_eq!(read_values(&target)?, VALUES);
+    Ok(())
+}
+
+#[cfg(all(unix, feature = "filter"))]
+#[test]
+fn filter_to_an_output_behind_a_symlink() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    create_input(&dir.path().join("in"))?;
+    let target = dir.path().join("target");
+    create_input(&target.join("old"))?;
+    std::os::unix::fs::symlink("target", dir.path().join("out"))?;
+    // The last filter erases `out` again, because the first one also writes to it
+    let result = run_filters(
+        dir.path(),
+        r#"[
+            {"filter": "reencode", "input": "in", "output": "out"},
+            {"filter": "reencode", "output": "$a"},
+            {"filter": "reencode", "output": "out", "shard_shape": [3], "chunk_shape": [1]}
+        ]"#,
+    )?;
+    assert!(
+        result.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(dir.path().join("out").is_symlink());
+    assert_eq!(sorted_entries(&target)?, ["c", "zarr.json"]);
+    assert_eq!(read_values(&target)?, VALUES);
+    Ok(())
+}
+
 #[test]
 fn resolve_parent_components_in_a_new_output_path() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
@@ -125,7 +177,7 @@ fn refuse_an_ome_input_inside_the_output_group() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[cfg(feature = "ome")]
+#[cfg(any(unix, feature = "ome"))]
 fn sorted_entries(path: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
     let mut entries = fs::read_dir(path)?
         .map(|entry| Ok(entry?.file_name()))

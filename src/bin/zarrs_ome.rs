@@ -166,27 +166,6 @@ fn bar_style_finish() -> ProgressStyle {
         .unwrap_or(ProgressStyle::default_bar())
 }
 
-/// Delete everything in a directory, if it exists.
-/// The directory itself is kept because `path` may be a symlink to it.
-fn erase_contents(path: &Path) -> std::io::Result<()> {
-    let entries = match std::fs::read_dir(path) {
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        entries => entries?,
-    };
-    for entry in entries {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            std::fs::remove_dir_all(path)?;
-        } else {
-            // Windows needs `remove_dir` for a symlink to a directory
-            std::fs::remove_file(&path)
-                .or_else(|err| std::fs::remove_dir(&path).map_err(|_| err))?;
-        }
-    }
-    Ok(())
-}
-
 fn count_dir(src: impl AsRef<Path>) -> std::io::Result<usize> {
     let mut count = 0;
     for entry in std::fs::read_dir(src)? {
@@ -361,7 +340,7 @@ fn run() -> Result<(), anyhow::Error> {
                 Err(FilterError::Other("Output exists, exiting".to_string()))?;
             }
         }
-        OutputExists::Erase | OutputExists::Overwrite => erase_contents(&cli.output)?,
+        OutputExists::Erase | OutputExists::Overwrite => paths::erase_contents(&cli.output)?,
     }
 
     {

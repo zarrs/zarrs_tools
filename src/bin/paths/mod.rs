@@ -66,3 +66,24 @@ pub(super) fn check<'a>(
     }
     Ok(())
 }
+
+/// Delete everything in a directory, if it exists.
+/// The directory itself is kept because `path` may be a symlink to it.
+pub(super) fn erase_contents(path: &Path) -> io::Result<()> {
+    let entries = match std::fs::read_dir(path) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        entries => entries?,
+    };
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            std::fs::remove_dir_all(path)?;
+        } else {
+            // Windows needs `remove_dir` for a symlink to a directory
+            std::fs::remove_file(&path)
+                .or_else(|err| std::fs::remove_dir(&path).map_err(|_| err))?;
+        }
+    }
+    Ok(())
+}
