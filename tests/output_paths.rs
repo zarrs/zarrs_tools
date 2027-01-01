@@ -1,16 +1,24 @@
 use std::{fs, path::Path, process::Command, sync::Arc};
 
 use zarrs::{
-    array::{data_type, ArrayBuilder},
+    array::{data_type, Array, ArrayBuilder},
     filesystem::FilesystemStore,
 };
+
+const VALUES: [u8; 4] = [1, 2, 3, 4];
 
 fn create_input(path: &Path) -> anyhow::Result<()> {
     let store = Arc::new(FilesystemStore::new(path)?);
     let array = ArrayBuilder::new(vec![4], vec![2], data_type::uint8(), 0u8).build(store, "/")?;
     array.store_metadata()?;
-    array.store_array_subset(&array.subset_all(), vec![1u8, 2, 3, 4])?;
+    array.store_array_subset(&array.subset_all(), VALUES.to_vec())?;
     Ok(())
+}
+
+/// Missing chunks are read as zeros, so compare with [`VALUES`] to check that no data was lost.
+fn read_values(path: &Path) -> anyhow::Result<Vec<u8>> {
+    let array = Array::open(Arc::new(FilesystemStore::new(path)?), "/")?;
+    Ok(array.retrieve_array_subset(&array.subset_all())?)
 }
 
 #[test]
@@ -32,6 +40,7 @@ fn refuse_overlapping_paths_before_erasing_chunks() -> anyhow::Result<()> {
         "group",
         "group/array/c",
         "group/array/new",
+        "new/../group/array",
     ] {
         let result = reencode(output)?;
         assert!(!result.status.success());
@@ -43,6 +52,11 @@ fn refuse_overlapping_paths_before_erasing_chunks() -> anyhow::Result<()> {
         std::os::unix::fs::symlink(&input, dir.path().join("alias"))?;
         assert!(!reencode("alias")?.status.success());
         assert_eq!(fs::read(&chunk)?, original);
+        // `..` is the parent of the symlink target, not of the symlink
+        fs::create_dir(dir.path().join("group/other"))?;
+        std::os::unix::fs::symlink("group/other", dir.path().join("other"))?;
+        assert!(!reencode("other/../array")?.status.success());
+        assert_eq!(fs::read(&chunk)?, original);
         fs::create_dir(dir.path().join("links"))?;
         std::os::unix::fs::symlink(&input, dir.path().join("links/source"))?;
         let result = Command::new(env!("CARGO_BIN_EXE_zarrs_reencode"))
@@ -53,6 +67,33 @@ fn refuse_overlapping_paths_before_erasing_chunks() -> anyhow::Result<()> {
         assert!(dir.path().join("links/source").is_symlink());
     }
     assert!(reencode("group/array-2")?.status.success());
+    assert_eq!(read_values(&dir.path().join("group/array-2"))?, VALUES);
+    Ok(())
+}
+
+#[test]
+fn resolve_parent_components_in_a_new_output_path() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    create_input(&dir.path().join("group/array"))?;
+    fs::write(dir.path().join("file"), "")?;
+    let reencode = |output: &str| {
+        Command::new(env!("CARGO_BIN_EXE_zarrs_reencode"))
+            .current_dir(dir.path())
+            .args(["group/array", output])
+            .output()
+    };
+
+    let result = reencode("new/../out")?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(read_values(&dir.path().join("out"))?, VALUES);
+
+    let result = reencode("file/out")?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("file/out"));
     Ok(())
 }
 

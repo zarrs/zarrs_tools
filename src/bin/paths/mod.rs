@@ -1,18 +1,31 @@
-use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::{Component, Path, PathBuf};
 
-// The output and intermediate filter inputs may not exist yet. Resolve symlinks
-// in the existing part of the path before comparing whole path components.
-fn resolve(path: &Path) -> io::Result<PathBuf> {
-    let absolute = std::path::absolute(path)?;
-    let mut existing = absolute.as_path();
-    let mut tail = Vec::new();
-    while !existing.try_exists()? {
-        tail.push(existing.file_name().ok_or(ErrorKind::NotFound)?);
-        existing = existing.parent().ok_or(ErrorKind::NotFound)?;
+/// Resolve symlinks and `..` in a path.
+/// The output and intermediate filter inputs may not exist yet.
+fn resolve(path: &Path) -> anyhow::Result<PathBuf> {
+    walk(path).map_err(|err| anyhow::anyhow!("cannot resolve path {}: {err}", path.display()))
+}
+
+fn walk(path: &Path) -> io::Result<PathBuf> {
+    let mut resolved = PathBuf::new();
+    for component in std::path::absolute(path)?.components() {
+        match component {
+            // The existing part of `resolved` is already canonical, and the
+            // missing part has no symlinks, so this is the real parent.
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            // On Windows, `C:` alone is the current directory of the drive.
+            Component::Prefix(_) => resolved.push(component),
+            _ => {
+                resolved.push(component);
+                if resolved.try_exists()? {
+                    resolved = resolved.canonicalize()?;
+                }
+            }
+        }
     }
-    let mut resolved = existing.canonicalize()?;
-    resolved.extend(tail.into_iter().rev());
     Ok(resolved)
 }
 
@@ -24,7 +37,7 @@ pub(super) fn check<'a>(
     let pairs = pairs
         .into_iter()
         .map(|(input, output)| Ok((std::path::absolute(input)?, resolve(output)?)))
-        .collect::<io::Result<Vec<_>>>()?;
+        .collect::<anyhow::Result<Vec<_>>>()?;
     for (i, (path, _)) in pairs.iter().enumerate() {
         let input = resolve(path)?;
         // Erasing a parent of a symlink also breaks reads through the link,
@@ -33,7 +46,7 @@ pub(super) fn check<'a>(
             .ancestors()
             .skip(1)
             .map(resolve)
-            .collect::<io::Result<Vec<_>>>()?;
+            .collect::<anyhow::Result<Vec<_>>>()?;
         for (j, (_, output)) in pairs.iter().enumerate() {
             if j < i && &input == output {
                 continue;
