@@ -44,7 +44,7 @@ Convert a Zarr array to an OME-Zarr multiscales hierarchy.
   Ignored for discrete data or if --gaussian-sigma is not set.
 - **`--exists <EXISTS>`** — Behaviour if the output exists.
 
-  **Choices:** `erase`, `overwrite`, `exit`
+  **Choices:** `erase`, `exit`, `overwrite`
 
   **Default:** `erase`
 - **`--group-attributes <GROUP_ATTRIBUTES>`** — Attributes (optional).

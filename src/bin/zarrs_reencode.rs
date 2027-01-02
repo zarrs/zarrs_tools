@@ -6,7 +6,6 @@ use indicatif::{ProgressBar, ProgressStyle};
 use zarrs::filesystem::{FilesystemStore, FilesystemStoreOptions};
 use zarrs::storage::{
     ListableStorageTraits, ReadableListableStorage, ReadableWritableListableStorageTraits,
-    StorePrefix, WritableStorageTraits,
 };
 use zarrs_tools::{
     do_reencode, get_array_builder_reencode,
@@ -204,7 +203,7 @@ fn main() -> anyhow::Result<()> {
     options.direct_io(args.direct_io);
     let storage_out: Arc<dyn ReadableWritableListableStorageTraits> =
         Arc::new(FilesystemStore::new_with_options(args.path_out.clone(), options).unwrap());
-    storage_out.erase_prefix(&StorePrefix::root()).unwrap();
+    paths::erase_contents(Path::new(&args.path_out))?;
     let builder = get_array_builder_reencode(&args.encoding, &array_in, None);
     let array_out = builder.build(storage_out.clone(), "/").unwrap();
     array_out.store_metadata().unwrap();

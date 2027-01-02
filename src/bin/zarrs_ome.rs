@@ -22,7 +22,6 @@ use zarrs::{
     },
     filesystem::{FilesystemStore, FilesystemStoreOptions},
     group::{Group, GroupMetadata, GroupMetadataV3},
-    storage::{StorePrefix, WritableStorageTraits},
 };
 use zarrs_tools::{
     filter::{
@@ -38,11 +37,8 @@ mod paths;
 #[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
+    #[usage(visible_alias = "overwrite")]
     Erase,
-    /// Overwrite existing files.
-    /// Useful if the output includes additional non-zarr files to be preserved.
-    /// May fail if changing the encoding.
-    Overwrite,
     /// Exit if the output already exists
     Exit,
 }
@@ -294,16 +290,7 @@ fn run() -> Result<(), anyhow::Error> {
     // Parse command line arguments
     let cli = Cli::parse();
 
-    if matches!(cli.exists, OutputExists::Overwrite) {
-        // Overwrite preserves unrelated files in the group, including a source
-        // array alongside the pyramid levels.
-        for level in 0..=cli.max_levels {
-            let output = cli.output.join(level.to_string());
-            paths::check([(cli.input.as_path(), output.as_path())])?;
-        }
-    } else {
-        paths::check([(cli.input.as_path(), cli.output.as_path())])?;
-    }
+    paths::check([(cli.input.as_path(), cli.output.as_path())])?;
 
     println!("Input {:?}", cli.input);
 
@@ -352,10 +339,7 @@ fn run() -> Result<(), anyhow::Error> {
                 Err(FilterError::Other("Output exists, exiting".to_string()))?;
             }
         }
-        OutputExists::Erase => {
-            store.erase_prefix(&StorePrefix::root()).unwrap();
-        }
-        OutputExists::Overwrite => {}
+        OutputExists::Erase => paths::erase_contents(&cli.output)?,
     }
 
     {
