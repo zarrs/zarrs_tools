@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 /// Resolve symlinks and `..` in a path.
 /// The output and intermediate filter inputs may not exist yet.
-fn resolve(path: &Path) -> anyhow::Result<PathBuf> {
+pub(super) fn resolve(path: &Path) -> anyhow::Result<PathBuf> {
     walk(path).map_err(|err| anyhow::anyhow!("cannot resolve path {}: {err}", path.display()))
 }
 
@@ -30,7 +30,7 @@ fn walk(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// Check all paths before clearing any output. Filters can read an earlier
-/// output, but a later filter must not erase data an earlier one still needs.
+/// output and reuse its path, but must not erase any other input.
 pub(super) fn check<'a>(
     pairs: impl IntoIterator<Item = (&'a Path, &'a Path)>,
 ) -> anyhow::Result<()> {
@@ -47,8 +47,11 @@ pub(super) fn check<'a>(
             .skip(1)
             .map(resolve)
             .collect::<anyhow::Result<Vec<_>>>()?;
+        // Filters run one at a time, so if an earlier filter generates this
+        // input, others can reuse its path before or after it is read.
+        let generated = pairs[..i].iter().any(|(_, output)| output == &input);
         for (j, (_, output)) in pairs.iter().enumerate() {
-            if j < i && &input == output {
+            if generated && j != i && &input == output {
                 continue;
             }
             anyhow::ensure!(
