@@ -146,9 +146,10 @@ fn try_main() -> anyhow::Result<String> {
         .try_for_each(|chunk_indices: ArrayIndicesTinyVec| {
             let step = step.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             bar.set_position(step);
-            let chunk_subset = array1.chunk_subset(&chunk_indices).unwrap();
+            // Elements of a chunk that are outside the array are not part of its data
+            let chunk_subset = array1.chunk_subset_bounded(&chunk_indices).unwrap();
             let bytes_first: ArrayBytes =
-                array1.retrieve_chunk_opt(&chunk_indices, &codec_options)?;
+                array1.retrieve_array_subset_opt(&chunk_subset, &codec_options)?;
             let bytes_second: ArrayBytes =
                 array2.retrieve_array_subset_opt(&chunk_subset, &codec_options)?;
             if bytes_first == bytes_second {
