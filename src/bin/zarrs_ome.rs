@@ -33,6 +33,8 @@ use zarrs_tools::{
     ZarrReEncodingChangeType, ZarrReencodingArgs,
 };
 
+mod paths;
+
 #[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
@@ -291,6 +293,17 @@ fn progress_callback(stats: ProgressStats, bar: &ProgressBar) {
 fn run() -> Result<(), anyhow::Error> {
     // Parse command line arguments
     let cli = Cli::parse();
+
+    if matches!(cli.exists, OutputExists::Overwrite) {
+        // Overwrite preserves unrelated files in the group, including a source
+        // array alongside the pyramid levels.
+        for level in 0..=cli.max_levels {
+            let output = cli.output.join(level.to_string());
+            paths::check([(cli.input.as_path(), output.as_path())])?;
+        }
+    } else {
+        paths::check([(cli.input.as_path(), cli.output.as_path())])?;
+    }
 
     println!("Input {:?}", cli.input);
 
