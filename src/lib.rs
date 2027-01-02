@@ -553,12 +553,21 @@ pub fn get_array_builder_reencode<TStorage: ?Sized>(
         )
     };
 
+    // The chunk and shard shape overrides are relative to the output, which can have a different shape to the input
+    // They must be nonzero, so an empty dimension counts as one element
+    let output_shape: Vec<u64> = array_shape
+        .as_deref()
+        .unwrap_or(array.shape())
+        .iter()
+        .map(|&a| a.max(1))
+        .collect();
+
     // Chunk shape override
     let chunk_shape = encoding_args
         .chunk_shape
         .as_ref()
         .map(|chunk_shape| {
-            std::iter::zip(chunk_shape.as_slice(), array.shape())
+            std::iter::zip(chunk_shape, &output_shape)
                 .map(|(&c, &a)| if c == 0 { a } else { c })
                 .collect::<Vec<_>>()
         })
@@ -571,7 +580,7 @@ pub fn get_array_builder_reencode<TStorage: ?Sized>(
             .shard_shape
             .as_ref()
             .map_or(shard_shape, |shard_shape| {
-                let shard_shape = std::iter::zip(shard_shape, array.shape())
+                let shard_shape = std::iter::zip(shard_shape, &output_shape)
                     .map(|(&s, &a)| if s == 0 { a } else { std::cmp::min(s, a) })
                     .collect::<Vec<_>>();
                 Some(shard_shape)

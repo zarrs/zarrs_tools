@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An input inside the output group is refused
 
 ### Fixed
+- Fix zeros in `--chunk-shape` and `--shard-shape` matching the input shape instead of the output shape in `zarrs_filter {crop,downsample}`
+- Fix `zarrs_{reencode,filter,ome}` panicking if `--shard-shape` is set and the array has an empty dimension
 - Fix `zarrs_{reencode,filter,ome}` erasing their own input if it overlaps an output: overlapping paths are now refused
 - Fix `zarrs_filter` failing if a filter chain reuses an intermediate path with a different encoding
 - Fix `zarrs_{reencode,filter,ome}` panicking after emptying the output directory if the output path is a symlink to it
