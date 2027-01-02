@@ -37,9 +37,8 @@ mod paths;
 #[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
+    #[usage(visible_alias = "overwrite")]
     Erase,
-    /// Erase the output (same as `erase`)
-    Overwrite,
     /// Exit if the output already exists
     Exit,
 }
@@ -340,7 +339,7 @@ fn run() -> Result<(), anyhow::Error> {
                 Err(FilterError::Other("Output exists, exiting".to_string()))?;
             }
         }
-        OutputExists::Erase | OutputExists::Overwrite => paths::erase_contents(&cli.output)?,
+        OutputExists::Erase => paths::erase_contents(&cli.output)?,
     }
 
     {

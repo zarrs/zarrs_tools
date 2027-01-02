@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Add `overwrite` as an alias for `erase` in `zarrs_filter --exists`
+
 ### Changed
-- **Breaking**: `zarrs_ome --exists overwrite` now deletes the whole output, including non-Zarr files, and is the same as `erase`
+- **Breaking**: `overwrite` is now an alias for `erase` in `zarrs_ome --exists`, and deletes the whole output, including non-Zarr files
   - An input inside the output group is refused
 
 ### Fixed

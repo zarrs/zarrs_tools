@@ -14,7 +14,7 @@ Apply simple image filters (transformations) to a Zarr array.
 ## Flags
 - **`--exists <EXISTS>`** — Behaviour if the output exists.
 
-  **Choices:** `erase`, `exit`
+  **Choices:** `erase`, `exit`, `overwrite`
 
   **Default:** `erase`
 - **`--tmp <TMP>`** — Directory for temporary arrays.

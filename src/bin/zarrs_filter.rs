@@ -28,6 +28,7 @@ mod paths;
 #[derive(usage_rs::ValueEnum, Debug, Clone)]
 enum OutputExists {
     /// Erase the output
+    #[usage(visible_alias = "overwrite")]
     Erase,
     /// Exit if the output already exists
     Exit,

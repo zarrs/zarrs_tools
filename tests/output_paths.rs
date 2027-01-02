@@ -250,6 +250,28 @@ fn replace_an_ome_output_behind_a_symlink() -> anyhow::Result<()> {
 
 #[cfg(feature = "filter")]
 #[test]
+fn replace_an_existing_filter_output() -> anyhow::Result<()> {
+    for mode in ["erase", "overwrite"] {
+        let dir = tempfile::tempdir()?;
+        create_input(&dir.path().join("in"))?;
+        create_input(&dir.path().join("out/old"))?;
+        let result = Command::new(env!("CARGO_BIN_EXE_zarrs_filter"))
+            .current_dir(dir.path())
+            .args(["--exists", mode, "reencode", "in", "out"])
+            .output()?;
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(!dir.path().join("out/old").exists());
+        assert_eq!(read_values(&dir.path().join("out"))?, VALUES);
+    }
+    Ok(())
+}
+
+#[cfg(feature = "filter")]
+#[test]
 fn check_later_filter_outputs_before_starting_the_chain() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     create_input(&dir.path().join("source"))?;
