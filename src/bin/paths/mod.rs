@@ -1,13 +1,24 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-/// Resolve symlinks and `..` in a path.
-/// The output and intermediate filter inputs may not exist yet.
-pub(super) fn resolve(path: &Path) -> anyhow::Result<PathBuf> {
-    walk(path).map_err(|err| anyhow::anyhow!("cannot resolve path {}: {err}", path.display()))
+/// A path with its symlinks and `..` resolved.
+pub(super) struct Resolved {
+    pub(super) path: PathBuf,
+    /// The location of each symlink that was followed.
+    links: Vec<PathBuf>,
 }
 
-fn walk(path: &Path) -> io::Result<PathBuf> {
+/// Resolve symlinks and `..` in a path.
+/// The output and intermediate filter inputs may not exist yet.
+pub(super) fn resolve(path: &Path) -> anyhow::Result<Resolved> {
+    let mut links = Vec::new();
+    match walk(path, &mut links) {
+        Ok(path) => Ok(Resolved { path, links }),
+        Err(err) => anyhow::bail!("cannot resolve path {}: {err}", path.display()),
+    }
+}
+
+fn walk(path: &Path, links: &mut Vec<PathBuf>) -> io::Result<PathBuf> {
     let mut resolved = PathBuf::new();
     for component in std::path::absolute(path)?.components() {
         match component {
@@ -19,8 +30,14 @@ fn walk(path: &Path) -> io::Result<PathBuf> {
             // On Windows, `C:` alone is the current directory of the drive.
             Component::Prefix(_) => resolved.push(component),
             _ => {
+                let parent = resolved.clone();
                 resolved.push(component);
                 if resolved.try_exists()? {
+                    if resolved.is_symlink() {
+                        links.push(resolved.clone());
+                        // The target can cross more symlinks.
+                        walk(&parent.join(resolved.read_link()?), links)?;
+                    }
                     resolved = resolved.canonicalize()?;
                 }
             }
@@ -29,42 +46,47 @@ fn walk(path: &Path) -> io::Result<PathBuf> {
     Ok(resolved)
 }
 
-/// Check all paths before clearing any output. Filters can read an earlier
-/// output and reuse its path, but must not erase any other input.
+/// Check all paths before clearing any output.
+/// Filters can read an earlier output and reuse its path, but must not erase
+/// any other input.
+///
+/// Returns the path to open for each input.
+/// An input path like `out/sub/../../in` no longer works after `out` is erased,
+/// so this is the resolved path, or the path that an earlier filter writes to.
 pub(super) fn check<'a>(
     pairs: impl IntoIterator<Item = (&'a Path, &'a Path)>,
-) -> anyhow::Result<()> {
-    let pairs = pairs
-        .into_iter()
-        .map(|(input, output)| Ok((std::path::absolute(input)?, resolve(output)?)))
+) -> anyhow::Result<Vec<PathBuf>> {
+    let (inputs, outputs): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+    let resolved_outputs = outputs
+        .iter()
+        .map(|output| Ok(resolve(output)?.path))
         .collect::<anyhow::Result<Vec<_>>>()?;
-    for (i, (path, _)) in pairs.iter().enumerate() {
+    let mut paths = Vec::with_capacity(inputs.len());
+    for (i, path) in inputs.into_iter().enumerate() {
         let input = resolve(path)?;
-        // Erasing a parent of a symlink also breaks reads through the link,
-        // even if the target itself is outside the output directory.
-        let parents = path
-            .ancestors()
-            .skip(1)
-            .map(resolve)
-            .collect::<anyhow::Result<Vec<_>>>()?;
         // Filters run one at a time, so if an earlier filter generates this
         // input, others can reuse its path before or after it is read.
-        let generated = pairs[..i].iter().any(|(_, output)| output == &input);
-        for (j, (_, output)) in pairs.iter().enumerate() {
-            if generated && j != i && &input == output {
+        let generated_by = resolved_outputs[..i]
+            .iter()
+            .rposition(|output| output == &input.path);
+        for (j, output) in resolved_outputs.iter().enumerate() {
+            if generated_by.is_some() && j != i && &input.path == output {
                 continue;
             }
+            // Erasing a symlink on the input path also breaks the path, even
+            // if the target itself is outside the output directory.
             anyhow::ensure!(
-                !input.starts_with(output)
-                    && !output.starts_with(&input)
-                    && !parents.iter().any(|parent| parent.starts_with(output)),
+                !input.path.starts_with(output)
+                    && !output.starts_with(&input.path)
+                    && !input.links.iter().any(|link| link.starts_with(output)),
                 "output path {} overlaps input path {}",
                 output.display(),
                 path.display()
             );
         }
+        paths.push(generated_by.map_or(input.path, |j| outputs[j].to_path_buf()));
     }
-    Ok(())
+    Ok(paths)
 }
 
 /// Delete everything in a directory, if it exists.
